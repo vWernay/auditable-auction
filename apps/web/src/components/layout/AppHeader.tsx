@@ -49,14 +49,14 @@ export function AppHeader() {
         <Group gap="lg">
           <Link to="/" className={classes.brand}>
             <Image
-              src="/logo-extended.png"
-              alt="Mesa de Lances"
+              src="/logo.svg"
+              alt="Hammerproof"
               className={classes.logo}
               darkHidden
             />
             <Image
-              src="/logo-extended-dark.png"
-              alt="Mesa de Lances"
+              src="/logo-dark.svg"
+              alt="Hammerproof"
               className={classes.logo}
               lightHidden
             />

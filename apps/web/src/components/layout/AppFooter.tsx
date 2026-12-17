@@ -7,7 +7,7 @@ export function AppFooter() {
       <Container>
         <Group justify="space-between" py="md" gap="xs">
           <Text size="sm" c="dimmed">
-            Mesa de Lances
+            Hammerproof
           </Text>
           <Anchor href="/api/docs" size="sm" c="dimmed" target="_blank">
             API documentation

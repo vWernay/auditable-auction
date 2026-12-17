@@ -33,13 +33,13 @@ const setBalance = (userId: string, balanceCents: number) =>
 const AFTER_END = () => addMs(T0, minutes(61))
 
 describe("GET /api/bidder/lots", () => {
-  it("exige login de licitante", async () => {
+  it("requires a bidder login", async () => {
     expect((await listMine()).statusCode).toBe(401)
     const auctioneer = await register(app, "auctioneer")
     expect((await listMine(auctioneer.cookies)).statusCode).toBe(403)
   })
 
-  it("começa vazio", async () => {
+  it("starts empty", async () => {
     const { cookies } = await register(app, "bidder")
     expect((await listMine(cookies)).json()).toEqual({
       lots: [],
@@ -48,30 +48,30 @@ describe("GET /api/bidder/lots", () => {
     })
   })
 
-  it("mostra liderando, superado, vencido e perdido, com o comprovante só de quem venceu", async () => {
+  it("shows leading, outbid, won and lost, with the receipt only for the winner", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const me = await register(app, "bidder")
     const rival = await createUser({ balanceCents: 500_000 })
     await setBalance(me.id, 500_000)
 
-    // liderando e superado: lotes ainda abertos
-    const leading = await createLot(auctioneer.id, { title: "Liderando" })
-    const outbid = await createLot(auctioneer.id, { title: "Superado" })
+    // leading and outbid: lots still open
+    const leading = await createLot(auctioneer.id, { title: "Leading" })
+    const outbid = await createLot(auctioneer.id, { title: "Outbid" })
     await bid(leading.id, me.id, 10_000)
     await bid(outbid.id, me.id, 10_000)
     await bid(outbid.id, rival.id, 11_000, 20)
 
-    // vencido e perdido: lotes já liquidados
-    const won = await createLot(auctioneer.id, { title: "Vencido" })
-    const lost = await createLot(auctioneer.id, { title: "Perdido" })
+    // won and lost: lots already settled
+    const won = await createLot(auctioneer.id, { title: "Won" })
+    const lost = await createLot(auctioneer.id, { title: "Lost" })
     await bid(won.id, me.id, 15_000)
     await bid(lost.id, me.id, 15_000)
     await bid(lost.id, rival.id, 16_000, 20)
     await settleLot(won.id, AFTER_END)
     await settleLot(lost.id, AFTER_END)
 
-    // um lote em que não dei lance não aparece
-    await createLot(auctioneer.id, { title: "Alheio" })
+    // a lot I did not bid on does not show up
+    await createLot(auctioneer.id, { title: "Someone else's" })
 
     const body = (await listMine(me.cookies)).json()
     const byTitle = Object.fromEntries(
@@ -79,31 +79,31 @@ describe("GET /api/bidder/lots", () => {
     )
 
     expect(Object.keys(byTitle).sort()).toEqual([
-      "Liderando",
-      "Perdido",
-      "Superado",
-      "Vencido",
+      "Leading",
+      "Lost",
+      "Outbid",
+      "Won",
     ])
-    expect(byTitle.Liderando).toMatchObject({
+    expect(byTitle.Leading).toMatchObject({
       state: "leading",
       myHighestBidCents: 10_000,
       receiptId: null,
     })
-    expect(byTitle.Superado).toMatchObject({
+    expect(byTitle.Outbid).toMatchObject({
       state: "outbid",
       myHighestBidCents: 10_000,
       currentBidCents: 11_000,
       receiptId: null,
     })
-    expect(byTitle.Vencido).toMatchObject({
+    expect(byTitle.Won).toMatchObject({
       state: "won",
       myHighestBidCents: 15_000,
     })
-    expect(byTitle.Vencido.receiptId).toEqual(expect.any(String))
-    expect(byTitle.Perdido).toMatchObject({ state: "lost", receiptId: null })
+    expect(byTitle.Won.receiptId).toEqual(expect.any(String))
+    expect(byTitle.Lost).toMatchObject({ state: "lost", receiptId: null })
   })
 
-  it("usa o maior lance do usuário em cada lote", async () => {
+  it("uses the user's highest bid on each lot", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const me = await register(app, "bidder")
     const rival = await createUser({ balanceCents: 500_000 })
@@ -118,7 +118,7 @@ describe("GET /api/bidder/lots", () => {
     expect(item).toMatchObject({ myHighestBidCents: 12_000, state: "leading" })
   })
 
-  it("não mistura lances de outros usuários", async () => {
+  it("does not mix in bids from other users", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const me = await register(app, "bidder")
     const rival = await createUser({ balanceCents: 500_000 })
@@ -129,7 +129,7 @@ describe("GET /api/bidder/lots", () => {
   })
 })
 
-describe("GET /api/bidder/lots: filtro e paginação", () => {
+describe("GET /api/bidder/lots: filter and pagination", () => {
   const query = (cookies: { token: string }, params: string) =>
     app.inject({
       method: "GET",
@@ -139,25 +139,25 @@ describe("GET /api/bidder/lots: filtro e paginação", () => {
   const titles = (body: { lots: { title: string }[] }) =>
     body.lots.map((l) => l.title)
 
-  // 2 em disputa, 2 vencidos, 1 perdido e 1 cancelado
+  // 2 ongoing, 2 won, 1 lost and 1 cancelled
   async function mixed() {
     const auctioneer = await createUser({ role: "auctioneer" })
     const me = await register(app, "bidder")
     const rival = await createUser({ balanceCents: 500_000 })
     await setBalance(me.id, 500_000)
-    // o fim de cada lote define a ordem da lista (mais tarde primeiro)
+    // each lot's end time sets the list order (latest first)
     const make = (title: string, hoursToEnd: number) =>
       createLot(auctioneer.id, {
         title,
         endsAt: addMs(T0, minutes(60 + hoursToEnd)),
       })
 
-    const ongoingA = await make("Disputa A", 6)
-    const ongoingB = await make("Disputa B", 5)
-    const wonA = await make("Vencido A", 4)
-    const wonB = await make("Vencido B", 3)
-    const lost = await make("Perdido", 2)
-    const cancelled = await make("Cancelado", 1)
+    const ongoingA = await make("Ongoing A", 6)
+    const ongoingB = await make("Ongoing B", 5)
+    const wonA = await make("Won A", 4)
+    const wonB = await make("Won B", 3)
+    const lost = await make("Lost", 2)
+    const cancelled = await make("Cancelled", 1)
 
     for (const lot of [ongoingA, ongoingB, wonA, wonB, lost, cancelled]) {
       await bid(lot.id, me.id, 10_000)
@@ -173,24 +173,24 @@ describe("GET /api/bidder/lots: filtro e paginação", () => {
     return me
   }
 
-  it("filtra no banco e o total acompanha o filtro", async () => {
+  it("filters in the database and the total follows the filter", async () => {
     const me = await mixed()
     const won = (await query(me.cookies, "filter=won")).json()
-    expect(titles(won).sort()).toEqual(["Vencido A", "Vencido B"])
+    expect(titles(won).sort()).toEqual(["Won A", "Won B"])
     expect(won.total).toBe(2)
 
     const ongoing = (await query(me.cookies, "filter=ongoing")).json()
-    expect(titles(ongoing).sort()).toEqual(["Disputa A", "Disputa B"])
+    expect(titles(ongoing).sort()).toEqual(["Ongoing A", "Ongoing B"])
     expect(ongoing.total).toBe(2)
 
     const lost = (await query(me.cookies, "filter=lost")).json()
-    expect(titles(lost)).toEqual(["Perdido"])
+    expect(titles(lost)).toEqual(["Lost"])
 
     const all = (await query(me.cookies, "filter=all")).json()
     expect(all.total).toBe(6)
   })
 
-  it("as contagens valem para todos os lotes, seja qual for o filtro e a página", async () => {
+  it("the counts cover all lots, whatever the filter and page", async () => {
     const me = await mixed()
     const counts = { all: 6, ongoing: 2, won: 2, lost: 1 }
     for (const params of [
@@ -202,30 +202,25 @@ describe("GET /api/bidder/lots: filtro e paginação", () => {
     }
   })
 
-  it("pagina do lote que termina mais tarde para o mais cedo", async () => {
+  it("pages from the lot that ends latest to the one that ends earliest", async () => {
     const me = await mixed()
     const first = (await query(me.cookies, "limit=4&offset=0")).json()
     const second = (await query(me.cookies, "limit=4&offset=4")).json()
-    expect(titles(first)).toEqual([
-      "Disputa A",
-      "Disputa B",
-      "Vencido A",
-      "Vencido B",
-    ])
-    expect(titles(second)).toEqual(["Perdido", "Cancelado"])
+    expect(titles(first)).toEqual(["Ongoing A", "Ongoing B", "Won A", "Won B"])
+    expect(titles(second)).toEqual(["Lost", "Cancelled"])
     expect(first.total).toBe(6)
   })
 
-  it("o maior lance vem certo nos itens da página", async () => {
+  it("the highest bid is right on the page items", async () => {
     const me = await mixed()
     const page = (await query(me.cookies, "limit=1&offset=0")).json()
     expect(page.lots[0]).toMatchObject({
-      title: "Disputa A",
+      title: "Ongoing A",
       myHighestBidCents: 10_000,
     })
   })
 
-  it("recusa filtro desconhecido e limites inválidos", async () => {
+  it("rejects an unknown filter and invalid limits", async () => {
     const me = await register(app, "bidder")
     for (const params of ["filter=x", "limit=0", "limit=101", "offset=-1"]) {
       expect((await query(me.cookies, params)).statusCode).toBe(400)

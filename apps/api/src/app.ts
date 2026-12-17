@@ -31,17 +31,17 @@ import { walletRoutes } from "./wallet/routes.js"
 type AppOptions = {
   sseHeartbeatMs?: number
   webDir?: string
-  // Desligado por padrão nos testes, que abrem muitas contas pelo mesmo IP
+  // Off by default in tests, which open many accounts from the same IP
   rateLimit?: boolean
 }
 
 export function buildApp(options: AppOptions = {}) {
   const app = Fastify({
     logger: env.NODE_ENV !== "test",
-    // sem isto, o desligamento esperaria os streams SSE abertos para sempre
+    // without this, shutdown would wait forever for open SSE streams
     forceCloseConnections: true,
-    // Atrás do roteador do Heroku (1 salto): o IP é o último do X-Forwarded-For.
-    // Com "true" valeria o primeiro, que o cliente pode forjar para escapar do limite
+    // Behind the Heroku router (1 hop): the IP is the last X-Forwarded-For entry.
+    // With "true" the first one would count, and the client can forge it to dodge the limit
     trustProxy: (_address, hop) => hop < 1,
   }).withTypeProvider<ZodTypeProvider>()
   app.setValidatorCompiler(validatorCompiler)
@@ -52,7 +52,7 @@ export function buildApp(options: AppOptions = {}) {
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        // o Mantine injeta estilos em linha
+        // Mantine injects inline styles
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "https://cards.scryfall.io", "data:"],
         connectSrc: ["'self'"],
@@ -63,7 +63,7 @@ export function buildApp(options: AppOptions = {}) {
         upgradeInsecureRequests: env.NODE_ENV === "production" ? [] : null,
       },
     },
-    // HSTS só em produção: em localhost o navegador não deve fixar HTTPS
+    // HSTS only in production: on localhost the browser should not pin HTTPS
     strictTransportSecurity:
       env.NODE_ENV === "production"
         ? { maxAge: 15_552_000, includeSubDomains: true }
@@ -78,18 +78,18 @@ export function buildApp(options: AppOptions = {}) {
   }
   app.addHook("onRequest", checkOrigin)
   app.register(fastifyCookie)
-  // preenchido pelo authenticate
+  // set by authenticate
   app.decorateRequest("user", null as never)
 
   app.register(fastifySwagger, {
     openapi: { info: { title: "Mesa de Lances API", version: "1.0.0" } },
     transform: jsonSchemaTransform,
   })
-  // A UI do Swagger usa script e estilo em linha, então tem CSP própria
+  // The Swagger UI uses inline script and style, so it has its own CSP
   app.register(fastifySwaggerUi, {
     routePrefix: "/api/docs",
     staticCSP: true,
-    // o bundle do Swagger aplica estilo em linha por script
+    // the Swagger bundle applies inline styles from script
     transformStaticCSP: (header) => {
       const csp = header.replace(
         "style-src 'self'",
@@ -110,7 +110,7 @@ export function buildApp(options: AppOptions = {}) {
       return reply.code(400).send({
         error: {
           code: "VALIDATION_ERROR",
-          message: "Dados inválidos.",
+          message: "Invalid data.",
           details: {
             issues: err.validation.map((v) => ({
               path: v.instancePath,
@@ -127,7 +127,7 @@ export function buildApp(options: AppOptions = {}) {
     }
     request.log.error(err)
     return reply.code(500).send({
-      error: { code: "INTERNAL_ERROR", message: "Erro interno do servidor." },
+      error: { code: "INTERNAL_ERROR", message: "Internal server error." },
     })
   })
 
@@ -135,8 +135,8 @@ export function buildApp(options: AppOptions = {}) {
     app.register(fastifyStatic, {
       root: options.webDir,
       setHeaders: (reply, path) => {
-        // Só os arquivos de /assets/ têm o hash no nome e podem ficar em cache
-        // para sempre. O resto (index.html, favicon) é sempre revalidado.
+        // Only files under /assets/ have a hash in the name and can be cached
+        // forever. Everything else (index.html, favicon) is always revalidated.
         const hashed = /[\\/]assets[\\/]/.test(path)
         reply.header(
           "Cache-Control",
@@ -147,7 +147,7 @@ export function buildApp(options: AppOptions = {}) {
   }
 
   app.setNotFoundHandler((request, reply) => {
-    // Endereço do site (ex.: /lotes/abc): quem responde é o front.
+    // Site address (e.g. /lots/abc): the front end answers it.
     const wantsPage =
       options.webDir &&
       request.method === "GET" &&
@@ -157,10 +157,10 @@ export function buildApp(options: AppOptions = {}) {
 
     return reply
       .code(404)
-      .send({ error: { code: "NOT_FOUND", message: "Rota não encontrada." } })
+      .send({ error: { code: "NOT_FOUND", message: "Route not found." } })
   })
 
-  // Dentro de um plugin para o limite global também valer aqui
+  // Inside a plugin so the global limit applies here too
   app.register(async (scope) => {
     scope.get("/api/health", async () => {
       await db.execute(sql`select 1`)

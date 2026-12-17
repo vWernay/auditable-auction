@@ -31,7 +31,7 @@ const delver = {
   ],
 }
 
-const noImage = { ...bolt, id: "sem-imagem", image_uris: undefined }
+const noImage = { ...bolt, id: "no-image", image_uris: undefined }
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status })
@@ -47,7 +47,7 @@ function setup(responses: Array<() => Response | Promise<Response>>) {
   const queue = [...responses]
   const fetchFn = vi.fn(async () => {
     const next = queue.shift()
-    if (!next) throw new Error("fetch inesperado")
+    if (!next) throw new Error("unexpected fetch")
     return next()
   })
   let time = 0
@@ -61,7 +61,7 @@ function setup(responses: Array<() => Response | Promise<Response>>) {
 }
 
 describe("searchCards", () => {
-  it("envia User-Agent e Accept e codifica a busca", async () => {
+  it("sends User-Agent and Accept and encodes the search", async () => {
     const { client, fetchFn } = setup([() => json(searchBody([bolt]))])
     await client.searchCards("lightning bolt & co", 2)
 
@@ -78,7 +78,7 @@ describe("searchCards", () => {
     expect(headers.Accept).toBeTruthy()
   })
 
-  it("normaliza os campos da carta", async () => {
+  it("normalizes the card fields", async () => {
     const { client } = setup([() => json(searchBody([bolt]))])
     const result = await client.searchCards("bolt")
     expect(result).toEqual({
@@ -101,7 +101,7 @@ describe("searchCards", () => {
     })
   })
 
-  it("pega imagem e artista da primeira face nas cartas de duas faces", async () => {
+  it("takes the image and artist from the first face on two-faced cards", async () => {
     const { client } = setup([() => json(searchBody([delver]))])
     const [card] = (await client.searchCards("delver")).cards
     expect(card.imageUrl).toBe(
@@ -111,13 +111,13 @@ describe("searchCards", () => {
     expect(card.refPriceUsd).toBeNull()
   })
 
-  it("ignora cartas sem imagem", async () => {
+  it("ignores cards without an image", async () => {
     const { client } = setup([() => json(searchBody([noImage, bolt]))])
     const result = await client.searchCards("bolt")
     expect(result.cards.map((c) => c.name)).toEqual(["Lightning Bolt"])
   })
 
-  it("devolve lista vazia quando não há resultado", async () => {
+  it("returns an empty list when there are no results", async () => {
     const { client } = setup([() => json({ object: "error" }, 404)])
     expect(await client.searchCards("zzzz")).toEqual({
       cards: [],
@@ -127,7 +127,7 @@ describe("searchCards", () => {
   })
 
   it.each([429, 500, 503])(
-    "responde indisponível quando o Scryfall dá %s",
+    "answers unavailable when Scryfall returns %s",
     async (status) => {
       const { client } = setup([() => json({ object: "error" }, status)])
       await expect(client.searchCards("bolt")).rejects.toMatchObject({
@@ -137,7 +137,7 @@ describe("searchCards", () => {
     },
   )
 
-  it("responde indisponível quando a rede falha ou estoura o tempo", async () => {
+  it("answers unavailable when the network fails or times out", async () => {
     const { client } = setup([
       () => {
         throw new TypeError("fetch failed")
@@ -154,7 +154,7 @@ describe("searchCards", () => {
     })
   })
 
-  it("responde indisponível quando o corpo não é JSON", async () => {
+  it("answers unavailable when the body is not JSON", async () => {
     const { client } = setup([() => new Response("<html>", { status: 200 })])
     await expect(client.searchCards("bolt")).rejects.toMatchObject({
       code: "EXTERNAL_API_UNAVAILABLE",
@@ -163,7 +163,7 @@ describe("searchCards", () => {
 })
 
 describe("cache", () => {
-  it("não repete a chamada enquanto o cache vale", async () => {
+  it("does not repeat the call while the cache is fresh", async () => {
     const { client, fetchFn, advance } = setup([() => json(searchBody([bolt]))])
     await client.searchCards("Bolt")
     advance(999)
@@ -171,7 +171,7 @@ describe("cache", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
-  it("busca de novo depois que o cache vence", async () => {
+  it("fetches again after the cache expires", async () => {
     const { client, fetchFn, advance } = setup([
       () => json(searchBody([bolt])),
       () => json(searchBody([bolt])),
@@ -182,7 +182,7 @@ describe("cache", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
-  it("usa o cache vencido quando o Scryfall cai", async () => {
+  it("uses the expired cache when Scryfall goes down", async () => {
     const { client, advance } = setup([
       () => json(searchBody([bolt])),
       () => json({}, 500),
@@ -192,7 +192,7 @@ describe("cache", () => {
     expect(await client.searchCards("bolt")).toEqual(first)
   })
 
-  it("não guarda erro no cache", async () => {
+  it("does not cache errors", async () => {
     const { client, fetchFn } = setup([
       () => json({}, 500),
       () => json(searchBody([bolt])),
@@ -204,7 +204,7 @@ describe("cache", () => {
 })
 
 describe("getCard", () => {
-  it("busca a carta pelo id e normaliza", async () => {
+  it("fetches the card by id and normalizes it", async () => {
     const { client, fetchFn } = setup([() => json(delver)])
     const card = await client.getCard(delver.id)
     expect(card.scryfallId).toBe(delver.id)
@@ -212,15 +212,15 @@ describe("getCard", () => {
     expect(url).toBe(`https://api.scryfall.com/cards/${delver.id}`)
   })
 
-  it("responde 404 para id desconhecido", async () => {
+  it("answers 404 for an unknown id", async () => {
     const { client } = setup([() => json({ object: "error" }, 404)])
-    await expect(client.getCard("nao-existe")).rejects.toMatchObject({
+    await expect(client.getCard("does-not-exist")).rejects.toMatchObject({
       status: 404,
       code: "NOT_FOUND",
     })
   })
 
-  it("responde indisponível quando o Scryfall cai", async () => {
+  it("answers unavailable when Scryfall goes down", async () => {
     const { client } = setup([() => json({}, 503)])
     await expect(client.getCard(bolt.id)).rejects.toMatchObject({
       code: "EXTERNAL_API_UNAVAILABLE",
@@ -228,8 +228,8 @@ describe("getCard", () => {
   })
 })
 
-describe("limite de requisições", () => {
-  it("espaça as chamadas pelo intervalo mínimo", async () => {
+describe("request rate limit", () => {
+  it("spaces calls by the minimum interval", async () => {
     const fetchFn = vi.fn(async () => json(searchBody([bolt])))
     const client = createScryfallClient({
       fetchFn: fetchFn as unknown as typeof fetch,

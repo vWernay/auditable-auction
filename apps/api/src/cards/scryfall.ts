@@ -46,10 +46,10 @@ const unavailable = () =>
   new AppError(
     503,
     "EXTERNAL_API_UNAVAILABLE",
-    "A busca de cartas está indisponível no momento. Tente novamente em instantes.",
+    "Card search is unavailable right now. Try again in a moment.",
   )
 
-// Cartas de duas faces não têm image_uris no topo
+// Two-faced cards have no image_uris at the top level
 function normalize(raw: ScryfallCard): Card | null {
   const face = raw.card_faces?.[0]
   const imageUrl = raw.image_uris?.normal ?? face?.image_uris?.normal
@@ -96,7 +96,7 @@ export function createScryfallClient(options: Options = {}) {
     }
   }
 
-  // Devolve null quando o Scryfall responde 404/400
+  // Returns null when Scryfall answers 404/400
   async function request(path: string): Promise<unknown | null> {
     await throttle()
     let response: Response
@@ -117,7 +117,7 @@ export function createScryfallClient(options: Options = {}) {
     }
   }
 
-  // Usa o cache enquanto vale; se a API falhar, serve o que tiver guardado
+  // Uses the cache while it is fresh; if the API fails, serves whatever is stored
   async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
     const hit = cache.get(key)
     if (hit && hit.expiresAt > now()) return hit.value as T
@@ -156,7 +156,7 @@ export function createScryfallClient(options: Options = {}) {
         `/cards/${encodeURIComponent(scryfallId)}`,
       )) as ScryfallCard | null
       const card = body && normalize(body)
-      if (!card) throw new AppError(404, "NOT_FOUND", "Carta não encontrada.")
+      if (!card) throw new AppError(404, "NOT_FOUND", "Card not found.")
       return card
     })
   }

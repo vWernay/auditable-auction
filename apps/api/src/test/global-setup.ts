@@ -7,7 +7,7 @@ export default async function setup() {
   const url = new URL(TEST_DATABASE_URL)
   const dbName = url.pathname.slice(1)
   if (!dbName.endsWith("_test")) {
-    throw new Error(`O banco de testes deve terminar em _test: ${dbName}`)
+    throw new Error(`The test database name must end in _test: ${dbName}`)
   }
 
   const adminUrl = new URL(TEST_DATABASE_URL)

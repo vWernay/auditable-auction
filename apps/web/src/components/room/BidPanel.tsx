@@ -38,7 +38,7 @@ import { applyBid, type Phase, phaseOf } from "./useLotRoom"
 
 type Props = { lot: GetApiLotsId200; now: number; user: SessionUser | null }
 
-// Últimos 2 minutos: um lance prorroga o leilão
+// Last 2 minutes: a bid extends the auction
 const EXTENSION_MS = 2 * 60 * 1000
 
 function Countdown({
@@ -54,7 +54,7 @@ function Countdown({
   if (phase === "ended") {
     return (
       <Text size="sm" c="dimmed">
-        Encerrado em {formatDateTime(lot.endsAt)}
+        Ended {formatDateTime(lot.endsAt)}
       </Text>
     )
   }
@@ -66,7 +66,7 @@ function Countdown({
   return (
     <div>
       <Text size="xs" c="dimmed">
-        {phase === "scheduled" ? "Começa em" : "Termina em"}
+        {phase === "scheduled" ? "Starts in" : "Ends in"}
       </Text>
       <Text
         fz={32}
@@ -79,13 +79,13 @@ function Countdown({
       </Text>
       {phase === "scheduled" && (
         <Text size="sm" c="dimmed">
-          Início: {formatDateTime(lot.startsAt)}
+          Starts: {formatDateTime(lot.startsAt)}
         </Text>
       )}
       {urgent && (
         <Text size="xs" c="dimmed" mt={2}>
-          Nos últimos 2 minutos, cada lance prorroga o fim para 2 minutos a
-          partir dele.
+          In the last 2 minutes, each bid extends the end to 2 minutes after
+          that bid.
         </Text>
       )}
     </div>
@@ -100,21 +100,17 @@ function Standing({ lot, mine }: { lot: GetApiLotsId200; mine: string }) {
   const leading = lot.bids[lot.bids.length - 1]?.pseudonym === mine
 
   return leading ? (
-    <Alert
-      color="green"
-      icon={<IconCheck size={18} />}
-      title="Você está ganhando"
-    >
-      Seu lance de {formatCents(best)} é o maior até agora.
+    <Alert color="green" icon={<IconCheck size={18} />} title="You're winning">
+      Your bid of {formatCents(best)} is the highest so far.
     </Alert>
   ) : (
     <Alert
       color="orange"
       icon={<IconInfoCircle size={18} />}
-      title="Você foi superado"
+      title="You've been outbid"
     >
-      Seu maior lance foi {formatCents(best)}. O valor já voltou ao seu saldo
-      disponível.
+      Your highest bid was {formatCents(best)}. The amount is already back in
+      your available balance.
     </Alert>
   )
 }
@@ -127,7 +123,7 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
   const [amount, setAmount] = useState<number | string>(min / 100)
   const [error, setError] = useState<string | null>(null)
 
-  // Quando alguém cobre o lance, o mínimo sobe e o campo acompanha
+  // When someone outbids, the minimum goes up and the field follows
   useEffect(() => {
     setAmount((current) =>
       typeof current === "number" && current >= min / 100 ? current : min / 100,
@@ -140,7 +136,7 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
   const submit = () => {
     const cents = Math.round(Number(amount) * 100)
     if (!Number.isFinite(cents) || cents <= 0) {
-      setError("Informe o valor do lance.")
+      setError("Enter the bid amount.")
       return
     }
     setError(null)
@@ -156,13 +152,13 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
           queryClient.invalidateQueries({ queryKey: getGetApiWalletQueryKey() })
           notifications.show({
             color: "green",
-            title: "Lance aceito",
-            message: `Seu lance de ${formatCents(cents)} está na frente.`,
+            title: "Bid accepted",
+            message: `Your bid of ${formatCents(cents)} is winning.`,
           })
         },
         onError: (err) => {
           if (!(err instanceof ApiError)) {
-            setError("Não foi possível falar com o servidor. Tente novamente.")
+            setError("Could not reach the server. Try again.")
             return
           }
           setError(err.message)
@@ -170,7 +166,7 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
           if (err.code === "BID_BELOW_MINIMUM" && typeof minimum === "number") {
             setAmount(minimum / 100)
           }
-          // O lote pode ter mudado (novo mínimo, início, fim ou cancelamento)
+          // The lot may have changed (new minimum, start, end or cancellation)
           refreshLot()
         },
       },
@@ -180,12 +176,12 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
   return (
     <Stack gap="xs">
       <NumberInput
-        label="Seu lance"
-        prefix="R$ "
+        label="Your bid"
+        prefix="$"
         decimalScale={2}
         fixedDecimalScale
-        decimalSeparator=","
-        thousandSeparator="."
+        decimalSeparator="."
+        thousandSeparator=","
         allowNegative={false}
         step={lot.minIncrementCents / 100}
         value={amount}
@@ -193,11 +189,11 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
         onKeyDown={(event) => {
           if (event.key === "Enter") submit()
         }}
-        description={`Mínimo: ${formatCents(min)}`}
+        description={`Minimum: ${formatCents(min)}`}
       />
       {wallet.data && (
         <Text size="xs" c="dimmed">
-          Saldo disponível:{" "}
+          Available balance:{" "}
           <Money cents={wallet.data.data.availableCents} fw={600} />
         </Text>
       )}
@@ -205,13 +201,13 @@ function BidForm({ lot }: { lot: GetApiLotsId200 }) {
         <Alert
           color="red"
           icon={<IconAlertCircle size={18} />}
-          title="Lance recusado"
+          title="Bid rejected"
         >
           {error}
         </Alert>
       )}
       <Button onClick={submit} loading={bid.isPending}>
-        Dar lance
+        Place bid
       </Button>
     </Stack>
   )
@@ -231,7 +227,7 @@ function Action({
   if (phase === "scheduled") {
     return (
       <Alert color="blue" icon={<IconInfoCircle size={18} />}>
-        Os lances abrem em {formatDateTime(lot.startsAt)}.
+        Bidding opens {formatDateTime(lot.startsAt)}.
       </Alert>
     )
   }
@@ -241,18 +237,18 @@ function Action({
     return (
       <Stack gap="xs">
         <Text size="sm" c="dimmed">
-          Entre com uma conta de licitante para dar lances.
+          Log in with a bidder account to place bids.
         </Text>
         <Group grow>
           <RouterButton
-            to="/entrar"
+            to="/login"
             search={{ redirect: href }}
             variant="default"
           >
-            Entrar
+            Log in
           </RouterButton>
-          <RouterButton to="/cadastro" search={{ redirect: href }}>
-            Criar conta
+          <RouterButton to="/signup" search={{ redirect: href }}>
+            Create account
           </RouterButton>
         </Group>
       </Stack>
@@ -261,7 +257,7 @@ function Action({
   if (user.role === "auctioneer") {
     return (
       <Alert color="gray" icon={<IconInfoCircle size={18} />}>
-        Leiloeiros não podem dar lances.
+        Auctioneers cannot place bids.
       </Alert>
     )
   }
@@ -282,14 +278,14 @@ function Result({
       <Alert
         color="gray"
         icon={<IconInfoCircle size={18} />}
-        title="Lote cancelado"
+        title="Lot cancelled"
       >
-        O leiloeiro cancelou este lote.
+        The auctioneer cancelled this lot.
         {mine && lot.bids.some((bid) => bid.pseudonym === mine) && (
           <>
             {" "}
-            Seus lances deixaram de valer e o valor reservado foi liberado no
-            seu saldo.
+            Your bids no longer count and the reserved amount was released to
+            your balance.
           </>
         )}
       </Alert>
@@ -303,9 +299,9 @@ function Result({
       <Alert
         color="gray"
         icon={<IconInfoCircle size={18} />}
-        title="Encerrado sem lances"
+        title="Ended with no bids"
       >
-        Não houve vencedor.
+        There was no winner.
       </Alert>
     )
   }
@@ -316,18 +312,18 @@ function Result({
       <Alert
         color={won ? "green" : "gray"}
         icon={<IconTrophy size={18} />}
-        title={won ? "Você arrematou este lote!" : "Lote arrematado"}
+        title={won ? "You won this lot!" : "Lot sold"}
       >
-        {bidderLabel(winnerPseudonym)} por {formatCents(finalAmountCents)}.
-        {!won && participated && " Você não arrematou desta vez."}
+        {bidderLabel(winnerPseudonym)} for {formatCents(finalAmountCents)}.
+        {!won && participated && " You did not win this time."}
         {lot.result.receiptId && (
           <Text size="sm" mt={6}>
             <RouterAnchor
-              to="/comprovante/$id"
+              to="/receipts/$id"
               params={{ id: lot.result.receiptId }}
               size="sm"
             >
-              Ver comprovante
+              View receipt
             </RouterAnchor>
           </Text>
         )}
@@ -335,8 +331,8 @@ function Result({
     )
   }
   return (
-    <Alert color="blue" icon={<Loader size={16} />} title="Encerrado">
-      Apurando o resultado…
+    <Alert color="blue" icon={<Loader size={16} />} title="Ended">
+      Tallying the result…
     </Alert>
   )
 }
@@ -352,7 +348,7 @@ export function BidPanel({ lot, now, user }: Props) {
         <Group justify="space-between">
           <StatusBadge status={phase} />
           {lot.endsAt !== lot.originalEndsAt && phase !== "ended" && (
-            <Badge color="orange">Prorrogado</Badge>
+            <Badge color="orange">Extended</Badge>
           )}
         </Group>
 
@@ -361,12 +357,12 @@ export function BidPanel({ lot, now, user }: Props) {
         <div>
           <Text size="xs" c="dimmed">
             {!hasBids
-              ? "Lance inicial"
+              ? "Starting bid"
               : phase === "ended"
-                ? "Lance final"
+                ? "Final bid"
                 : phase === "cancelled"
-                  ? "Último lance"
-                  : "Lance atual"}
+                  ? "Last bid"
+                  : "Current bid"}
           </Text>
           <Money
             cents={lot.currentBidCents ?? lot.startingBidCents}
@@ -375,7 +371,7 @@ export function BidPanel({ lot, now, user }: Props) {
           />
           {(phase === "live" || phase === "scheduled") && (
             <Text size="sm" c="dimmed">
-              Próximo lance mínimo: <Money cents={lot.minNextBidCents} />
+              Next minimum bid: <Money cents={lot.minNextBidCents} />
             </Text>
           )}
         </div>

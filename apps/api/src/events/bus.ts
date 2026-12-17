@@ -18,7 +18,7 @@ export type LotEvent =
 
 type Listener = (event: LotEvent) => void
 
-// Barramento em memória por lote. Só serve enquanto há um único processo
+// In-memory bus per lot. Only works while there is a single process
 export function createLotEvents() {
   const listeners = new Map<string, Set<Listener>>()
 
@@ -34,7 +34,7 @@ export function createLotEvents() {
 
   function publish(lotId: string, event: LotEvent) {
     for (const listener of [...(listeners.get(lotId) ?? [])]) {
-      // Um cliente com problema não pode atrapalhar os outros nem o lance
+      // A misbehaving client must not affect the others or the bid
       try {
         listener(event)
       } catch {}

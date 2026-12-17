@@ -5,7 +5,7 @@ import { lots, walletEntries } from "../db/schema.js"
 
 type NewEntry = typeof walletEntries.$inferInsert
 
-// Chamado na mesma transação que muda users.balance_cents, com o saldo já atualizado
+// Called in the same transaction that changes users.balance_cents, with the balance already updated
 export async function recordEntry(executor: DbOrTx, entry: NewEntry) {
   await executor.insert(walletEntries).values(entry)
 }
@@ -49,8 +49,8 @@ export type LedgerMismatch = {
   lastBalanceAfterCents: number | null
 }
 
-// Confere, para cada usuário, se saldo = soma do extrato = saldo da última linha.
-// Devolve só os que não batem. Não é uma garantia do banco: é uma checagem
+// Checks, for each user, that balance = sum of the ledger = balance of the last row.
+// Returns only the ones that don't match. This is not a database guarantee: it is a check
 export async function verifyLedger(executor: DbOrTx = db) {
   const result = await executor.execute(sql`
     select u.id as "userId",

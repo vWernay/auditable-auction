@@ -28,9 +28,9 @@ import { PageHeader } from "../components/PageHeader"
 import { StatusBadge } from "../components/StatusBadge"
 import { bidStateColor } from "../theme"
 
-// Página de referência do tema. Só existe em desenvolvimento.
-// Autorado pelo Claude. Agilidade na criação do guia de estilo.
-export const Route = createFileRoute("/estilo")({
+// Theme reference page. Only exists in development.
+// Written by Claude to speed up creating the style guide.
+export const Route = createFileRoute("/styleguide")({
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw redirect({ to: "/" })
   },
@@ -101,38 +101,38 @@ function StyleGuide() {
   return (
     <Stack gap="xl">
       <PageHeader
-        title="Guia de estilo"
-        description="Referência visual do tema. Aparece só em desenvolvimento."
-        actions={<Button>Ação principal</Button>}
+        title="Style guide"
+        description="Visual reference for the theme. Only shown in development."
+        actions={<Button>Primary action</Button>}
       />
 
-      <Section title="Tipografia">
-        <Title order={1}>Título 1: vitrine de lotes</Title>
-        <Title order={2}>Título 2: sala do lote</Title>
-        <Title order={3}>Título 3: histórico de lances</Title>
+      <Section title="Typography">
+        <Title order={1}>Heading 1: lot catalog</Title>
+        <Title order={2}>Heading 2: lot room</Title>
+        <Title order={3}>Heading 3: bid history</Title>
         <Text>
-          Texto normal. Os valores são simulados e não há cobrança real.
+          Body text. Amounts are simulated and nothing is actually charged.
         </Text>
         <Text c="dimmed" size="sm">
-          Texto secundário, para datas, rótulos e explicações curtas.
+          Secondary text, for dates, labels and short explanations.
         </Text>
       </Section>
 
-      <Section title="Botões">
+      <Section title="Buttons">
         <Group>
-          <Button>Dar lance</Button>
-          <Button variant="light">Secundário</Button>
-          <Button variant="default">Neutro</Button>
-          <Button variant="subtle">Discreto</Button>
+          <Button>Place bid</Button>
+          <Button variant="light">Secondary</Button>
+          <Button variant="default">Neutral</Button>
+          <Button variant="subtle">Subtle</Button>
           <Button color="red" variant="light">
-            Cancelar lote
+            Cancel lot
           </Button>
-          <Button loading>Enviando</Button>
-          <Button disabled>Desativado</Button>
+          <Button loading>Sending</Button>
+          <Button disabled>Disabled</Button>
         </Group>
       </Section>
 
-      <Section title="Situações e cores">
+      <Section title="Statuses and colors">
         <Group>
           <StatusBadge status="live" />
           <StatusBadge status="scheduled" />
@@ -140,38 +140,38 @@ function StyleGuide() {
           <StatusBadge status="cancelled" />
         </Group>
         <Group>
-          <Badge color={bidStateColor.leading}>Você está ganhando</Badge>
-          <Badge color={bidStateColor.outbid}>Você foi superado</Badge>
-          <Badge color={bidStateColor.won}>Arrematado</Badge>
-          <Badge color={bidStateColor.lost}>Perdido</Badge>
+          <Badge color={bidStateColor.leading}>You're winning</Badge>
+          <Badge color={bidStateColor.outbid}>You've been outbid</Badge>
+          <Badge color={bidStateColor.won}>Won</Badge>
+          <Badge color={bidStateColor.lost}>Lost</Badge>
         </Group>
         <Stack gap="xs">
           <Alert
             color="green"
             icon={<IconCheck size={18} />}
-            title="Lance aceito"
+            title="Bid accepted"
           >
-            Seu lance de R$ 125,00 está na frente.
+            Your bid of $125.00 is winning.
           </Alert>
           <Alert
             color="orange"
             icon={<IconInfoCircle size={18} />}
-            title="Você foi superado"
+            title="You've been outbid"
           >
-            Outro licitante cobriu seu lance. O valor voltou ao seu saldo
-            disponível.
+            Another bidder outbid you. The amount is back in your available
+            balance.
           </Alert>
           <Alert
             color="red"
             icon={<IconAlertCircle size={18} />}
-            title="Lance recusado"
+            title="Bid rejected"
           >
-            O lance mínimo agora é R$ 130,00.
+            The minimum bid is now $130.00.
           </Alert>
         </Stack>
       </Section>
 
-      <Section title="Valores">
+      <Section title="Amounts">
         <Group gap="xl">
           <Money cents={12_500} fz="xl" fw={700} />
           <Money cents={5_000_000} fz="xl" fw={700} />
@@ -179,33 +179,38 @@ function StyleGuide() {
         </Group>
       </Section>
 
-      <Section title="Formulário">
+      <Section title="Form">
         <Paper p="md" maw={420}>
           <Stack>
-            <TextInput label="E-mail" placeholder="voce@exemplo.com" />
-            <PasswordInput label="Senha" placeholder="Mínimo de 8 caracteres" />
+            <TextInput label="Email" placeholder="you@example.com" />
+            <PasswordInput
+              label="Password"
+              placeholder="Minimum 8 characters"
+            />
             <NumberInput
-              label="Valor do lance"
-              prefix="R$ "
+              label="Bid amount"
+              prefix="$"
+              decimalSeparator="."
+              thousandSeparator=","
               decimalScale={2}
               fixedDecimalScale
             />
             <Select
-              label="Perfil"
-              data={["Licitante", "Leiloeiro"]}
-              defaultValue="Licitante"
+              label="Role"
+              data={["Bidder", "Auctioneer"]}
+              defaultValue="Bidder"
             />
             <TextInput
-              label="Buscar"
+              label="Search"
               leftSection={<IconSearch size={16} />}
-              placeholder="Nome ou coleção"
+              placeholder="Name or set"
             />
-            <TextInput label="Com erro" error="Informe um valor válido" />
+            <TextInput label="With error" error="Enter a valid value" />
           </Stack>
         </Paper>
       </Section>
 
-      <Section title="Card de lote">
+      <Section title="Lot card">
         <Grid>
           {sample.map((lot) => (
             <Grid.Col key={lot.title} span={{ base: 12, xs: 6, md: 4 }}>
@@ -214,7 +219,7 @@ function StyleGuide() {
                 now={now}
                 action={
                   <Button variant="light" fullWidth>
-                    Ver lote
+                    View lot
                   </Button>
                 }
               />
@@ -223,21 +228,21 @@ function StyleGuide() {
         </Grid>
       </Section>
 
-      <Section title="Tabela">
+      <Section title="Table">
         <Paper>
           <Table>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>#</Table.Th>
-                <Table.Th>Licitante</Table.Th>
-                <Table.Th ta="right">Valor</Table.Th>
+                <Table.Th>Bidder</Table.Th>
+                <Table.Th ta="right">Amount</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {[3, 2, 1].map((seq) => (
                 <Table.Tr key={seq}>
                   <Table.Td>{seq}</Table.Td>
-                  <Table.Td>Licitante #a3f9c{seq}</Table.Td>
+                  <Table.Td>Bidder #a3f9c{seq}</Table.Td>
                   <Table.Td ta="right">
                     <Money cents={10_000 + seq * 500} />
                   </Table.Td>
@@ -248,13 +253,13 @@ function StyleGuide() {
         </Paper>
       </Section>
 
-      <Section title="Estado vazio">
+      <Section title="Empty state">
         <Paper>
           <EmptyState
             icon={IconSearch}
-            title="Nenhum lote encontrado"
-            description="Tente outra busca ou volte mais tarde."
-            action={<Button variant="default">Limpar busca</Button>}
+            title="No lots found"
+            description="Try another search or come back later."
+            action={<Button variant="default">Clear search</Button>}
           />
         </Paper>
       </Section>

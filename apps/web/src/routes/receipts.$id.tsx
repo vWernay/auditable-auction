@@ -23,7 +23,7 @@ import { bidderLabel } from "../components/room/BidHistory"
 import { ShareLink } from "../components/ShareLink"
 import { formatDateTime, rarityLabel } from "../lib/format"
 
-export const Route = createFileRoute("/comprovante/$id")({
+export const Route = createFileRoute("/receipts/$id")({
   component: ReceiptPage,
 })
 
@@ -75,10 +75,10 @@ function ReceiptPage() {
     <Container size="sm">
       <Stack gap="lg">
         <div>
-          <Title order={1}>Comprovante de arremate</Title>
+          <Title order={1}>Purchase receipt</Title>
           <Text c="dimmed">
-            Emitido em {formatDateTime(r.issuedAt)}. Qualquer pessoa com o link
-            pode conferir.
+            Issued {formatDateTime(r.issuedAt)}. Anyone with the link can verify
+            it.
           </Text>
         </div>
 
@@ -104,7 +104,7 @@ function ReceiptPage() {
                 </Text>
                 {r.lot.attributes.artist && (
                   <Text size="sm" c="dimmed">
-                    Artista: {r.lot.attributes.artist}
+                    Artist: {r.lot.attributes.artist}
                   </Text>
                 )}
               </Stack>
@@ -113,11 +113,11 @@ function ReceiptPage() {
             <Divider />
 
             <Stack gap="xs">
-              <Row label="Valor do arremate">
+              <Row label="Winning amount">
                 <Money cents={r.amountCents} fw={700} fz="lg" />
               </Row>
-              <Row label="Arrematante">{bidderLabel(r.winnerPseudonym)}</Row>
-              <Row label="Impressão digital da cadeia">
+              <Row label="Winner">{bidderLabel(r.winnerPseudonym)}</Row>
+              <Row label="Chain fingerprint">
                 <Code>{r.fingerprint}</Code>
               </Row>
             </Stack>
@@ -126,43 +126,38 @@ function ReceiptPage() {
               <Alert
                 color="green"
                 icon={<IconCheck size={18} />}
-                title="Histórico íntegro"
+                title="History intact"
               >
-                O comprovante confere com o histórico de lances, que não foi
-                alterado.
+                The receipt matches the bid history, which has not been changed.
               </Alert>
             ) : (
               <Alert
                 color="red"
                 icon={<IconShieldX size={18} />}
-                title="Não confere"
+                title="Does not match"
               >
-                Este comprovante não bate com o histórico de lances. Veja a
-                auditoria do lote.
+                This receipt does not match the bid history. See the lot audit.
               </Alert>
             )}
           </Stack>
         </Paper>
 
-        <ShareLink
-          label="Link de compartilhamento"
-          path={`/comprovante/${r.id}`}
-        />
+        <ShareLink label="Share link" path={`/receipts/${r.id}`} />
 
         <Group>
           <RouterButton
-            to="/lotes/$id/auditoria"
+            to="/lots/$id/audit"
             params={{ id: r.lot.id }}
             variant="default"
           >
-            Auditar o histórico de lances
+            Audit the bid history
           </RouterButton>
           <Button
             variant="subtle"
             leftSection={<IconPrinter size={16} />}
             onClick={() => window.print()}
           >
-            Imprimir
+            Print
           </Button>
         </Group>
       </Stack>

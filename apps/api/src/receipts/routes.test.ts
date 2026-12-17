@@ -23,17 +23,17 @@ beforeEach(resetDb)
 
 const AFTER_END = () => addMs(T0, minutes(61))
 
-// Liquida um lote em que o Bruno vence a Ana.
+// Settles a lot where Bruno beats Ana.
 async function soldLot() {
   const auctioneer = await createUser({
     role: "auctioneer",
-    name: "Leiloeiro Secreto",
-    email: "leiloeiro.secreto@teste.com",
+    name: "Secret Auctioneer",
+    email: "secret.auctioneer@example.com",
   })
   const ana = await createUser({ balanceCents: 100_000 })
   const bruno = await createUser({
-    name: "Bruno Secreto",
-    email: "bruno.secreto@teste.com",
+    name: "Bruno Secret",
+    email: "bruno.secret@example.com",
     balanceCents: 100_000,
   })
   const lot = await createLot(auctioneer.id, { title: "Black Lotus" })
@@ -45,7 +45,7 @@ async function soldLot() {
     () => addMs(T0, minutes(20)),
   )
   const result = await settleLot(lot.id, AFTER_END)
-  if (result.outcome !== "sold") throw new Error("lote não foi liquidado")
+  if (result.outcome !== "sold") throw new Error("lot was not settled")
   return { lot, ana, bruno, auctioneer, receiptId: result.receiptId }
 }
 
@@ -53,7 +53,7 @@ const getReceipt = (id: string) =>
   app.inject({ method: "GET", url: `/api/receipts/${id}` })
 
 describe("GET /api/receipts/:id", () => {
-  it("é público e traz o item, o valor e o pseudônimo do vencedor", async () => {
+  it("is public and has the item, the amount and the winner's pseudonym", async () => {
     const { lot, bruno, receiptId } = await soldLot()
     const response = await getReceipt(receiptId)
 
@@ -75,15 +75,15 @@ describe("GET /api/receipts/:id", () => {
     })
   })
 
-  it("não expõe dados pessoais nem ids de usuários", async () => {
+  it("does not expose personal data or user ids", async () => {
     const { ana, bruno, auctioneer, receiptId } = await soldLot()
     const raw = (await getReceipt(receiptId)).body
 
     for (const secret of [
-      "Bruno Secreto",
-      "bruno.secreto",
-      "Leiloeiro Secreto",
-      "leiloeiro.secreto",
+      "Bruno Secret",
+      "bruno.secret",
+      "Secret Auctioneer",
+      "secret.auctioneer",
       bruno.id,
       ana.id,
       auctioneer.id,
@@ -92,46 +92,46 @@ describe("GET /api/receipts/:id", () => {
     }
   })
 
-  it("a impressão digital é a mesma da auditoria do lote", async () => {
+  it("the fingerprint is the same as the lot audit", async () => {
     const { receiptId } = await soldLot()
     const [saved] = await db.select().from(receipts)
     const body = (await getReceipt(receiptId)).json()
     expect(body.fingerprint).toBe(chain.fingerprint(saved.chainMac))
   })
 
-  it("responde 404 e 400", async () => {
+  it("answers 404 and 400", async () => {
     const missing = await getReceipt("00000000-0000-4000-8000-000000000000")
     expect(missing.statusCode).toBe(404)
     expect(missing.json().error.code).toBe("NOT_FOUND")
-    expect((await getReceipt("nao-e-uuid")).statusCode).toBe(400)
+    expect((await getReceipt("not-a-uuid")).statusCode).toBe(400)
   })
 
-  describe("detecta adulteração", () => {
-    it("valor do comprovante alterado", async () => {
+  describe("detects tampering", () => {
+    it("receipt amount changed", async () => {
       const { receiptId } = await soldLot()
       await db.update(receipts).set({ amountCents: 1 })
       expect((await getReceipt(receiptId)).json().chainValid).toBe(false)
     })
 
-    it("vencedor do comprovante trocado", async () => {
+    it("receipt winner swapped", async () => {
       const { ana, receiptId } = await soldLot()
       await db.update(receipts).set({ winnerId: ana.id })
       expect((await getReceipt(receiptId)).json().chainValid).toBe(false)
     })
 
-    it("chain_mac do comprovante alterado", async () => {
+    it("receipt chain_mac changed", async () => {
       const { receiptId } = await soldLot()
       await db.update(receipts).set({ chainMac: "0".repeat(64) })
       expect((await getReceipt(receiptId)).json().chainValid).toBe(false)
     })
 
-    it("lance alterado no histórico", async () => {
+    it("bid changed in the history", async () => {
       const { receiptId } = await soldLot()
       await db.update(bids).set({ amountCents: 11_999 }).where(eq(bids.seq, 2))
       expect((await getReceipt(receiptId)).json().chainValid).toBe(false)
     })
 
-    it("último lance removido do histórico", async () => {
+    it("last bid removed from the history", async () => {
       const { receiptId } = await soldLot()
       await db.delete(bids).where(eq(bids.seq, 2))
       expect((await getReceipt(receiptId)).json().chainValid).toBe(false)

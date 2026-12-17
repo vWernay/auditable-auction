@@ -26,7 +26,7 @@ export const bidderRoutes: FastifyPluginAsyncZod = async (app) => {
         response: {
           200: z.object({
             lots: z.array(bidderLotSchema),
-            // total do filtro escolhido; counts vale para todos os lotes do usuário
+            // total for the chosen filter; counts cover all of the user's lots
             total: z.number(),
             counts: z.object({
               all: z.number(),

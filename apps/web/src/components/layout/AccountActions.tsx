@@ -17,7 +17,7 @@ export function useLogout() {
   const router = useRouter()
   const logout = usePostApiAuthLogout()
 
-  // Mesmo que a chamada falhe (cookie já expirado), a sessão local é limpa
+  // Even if the call fails (cookie already expired), the local session is cleared
   const run = () =>
     logout.mutate(undefined, {
       onSettled: async () => {
@@ -31,23 +31,23 @@ export function useLogout() {
 export function GuestActions({ fullWidth }: { fullWidth?: boolean }) {
   return (
     <Group gap="xs" grow={fullWidth}>
-      <Button component={Link} to="/entrar" variant="default" size="sm">
-        Entrar
+      <Button component={Link} to="/login" variant="default" size="sm">
+        Log in
       </Button>
-      <Button component={Link} to="/cadastro" size="sm">
-        Criar conta
+      <Button component={Link} to="/signup" size="sm">
+        Create account
       </Button>
     </Group>
   )
 }
 
-// Saldo disponível, só para licitante
+// Available balance, bidders only
 export function HeaderBalance() {
   const { data } = useGetApiWallet({ query: { staleTime: 10_000 } })
   if (!data) return null
   return (
-    <RouterAnchor to="/carteira" size="sm" c="dimmed" underline="never">
-      Disponível{" "}
+    <RouterAnchor to="/wallet" size="sm" c="dimmed" underline="never">
+      Available{" "}
       <Money
         cents={data.data.availableCents}
         fw={600}
@@ -91,7 +91,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
           onClick={logout}
           disabled={isPending}
         >
-          Sair
+          Log out
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

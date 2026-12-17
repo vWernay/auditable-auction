@@ -4,10 +4,10 @@ import { lotStatusColor } from "../theme"
 type LotStatus = keyof typeof lotStatusColor
 
 const labels: Record<LotStatus, string> = {
-  live: "Ao vivo",
-  scheduled: "Agendado",
-  ended: "Encerrado",
-  cancelled: "Cancelado",
+  live: "Live",
+  scheduled: "Scheduled",
+  ended: "Ended",
+  cancelled: "Cancelled",
 }
 
 export function StatusBadge({

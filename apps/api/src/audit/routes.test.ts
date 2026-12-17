@@ -28,16 +28,16 @@ const run = async (...statements: string[]) => {
   for (const statement of statements) await db.execute(sql.raw(statement))
 }
 
-// Lote com três lances: Ana 100, Bruno 105, Ana 110.
+// Lot with three bids: Ana 100, Bruno 105, Ana 110.
 async function lotWithBids() {
   const auctioneer = await createUser({
     role: "auctioneer",
-    name: "Leiloeiro Secreto",
-    email: "leiloeiro.secreto@teste.com",
+    name: "Secret Auctioneer",
+    email: "secret.auctioneer@example.com",
   })
   const ana = await createUser({
-    name: "Ana Secreta",
-    email: "ana.secreta@teste.com",
+    name: "Ana Secret",
+    email: "ana.secret@example.com",
     balanceCents: 100_000,
   })
   const bruno = await createUser({ balanceCents: 100_000 })
@@ -52,8 +52,8 @@ async function lotWithBids() {
   return { lot, ana, bruno, auctioneer }
 }
 
-describe("GET /api/lots/:id/audit: lote íntegro", () => {
-  it("é público e mostra o histórico completo como íntegro", async () => {
+describe("GET /api/lots/:id/audit: intact lot", () => {
+  it("is public and shows the full history as intact", async () => {
     const { lot, ana, bruno } = await lotWithBids()
     const response = await audit(lot.id)
 
@@ -98,15 +98,15 @@ describe("GET /api/lots/:id/audit: lote íntegro", () => {
     })
   })
 
-  it("identifica os licitantes sem expor dados pessoais", async () => {
+  it("identifies bidders without exposing personal data", async () => {
     const { lot, ana, bruno, auctioneer } = await lotWithBids()
     const raw = (await audit(lot.id)).body
 
     for (const secret of [
-      "Ana Secreta",
-      "ana.secreta",
-      "Leiloeiro Secreto",
-      "leiloeiro.secreto",
+      "Ana Secret",
+      "ana.secret",
+      "Secret Auctioneer",
+      "secret.auctioneer",
       ana.id,
       bruno.id,
       auctioneer.id,
@@ -115,7 +115,7 @@ describe("GET /api/lots/:id/audit: lote íntegro", () => {
     }
   })
 
-  it("a impressão digital é a ponta atual da cadeia e muda a cada lance", async () => {
+  it("the fingerprint is the current head of the chain and changes with every bid", async () => {
     const { lot, bruno } = await lotWithBids()
     const before = (await audit(lot.id)).json().fingerprint
     await placeBid(
@@ -126,14 +126,14 @@ describe("GET /api/lots/:id/audit: lote íntegro", () => {
     expect(after).not.toBe(before)
   })
 
-  it("lote sem lances é íntegro", async () => {
+  it("a lot with no bids is intact", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id)
     const body = (await audit(lot.id)).json()
     expect(body).toMatchObject({ verdict: "intact", bids: [], issues: [] })
   })
 
-  it("lote cancelado também pode ser auditado", async () => {
+  it("a cancelled lot can also be audited", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id)
     await cancelLot(lot.id, auctioneer.id, {}, T0)
@@ -141,24 +141,24 @@ describe("GET /api/lots/:id/audit: lote íntegro", () => {
     expect(body).toMatchObject({ status: "cancelled", verdict: "intact" })
   })
 
-  it("segue íntegro depois da liquidação", async () => {
+  it("stays intact after settlement", async () => {
     const { lot } = await lotWithBids()
     await settleLot(lot.id, () => addMs(T0, minutes(61)))
     const body = (await audit(lot.id)).json()
     expect(body).toMatchObject({ status: "ended", verdict: "intact" })
   })
 
-  it("responde 404 e 400", async () => {
+  it("answers 404 and 400", async () => {
     const missing = await audit("00000000-0000-4000-8000-000000000000")
     expect(missing.statusCode).toBe(404)
     expect(missing.json().error.code).toBe("NOT_FOUND")
-    expect((await audit("nao-e-uuid")).statusCode).toBe(400)
+    expect((await audit("not-a-uuid")).statusCode).toBe(400)
   })
 })
 
-// Os mesmos comandos SQL que o README entrega ao avaliador.
-describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
-  it("valor de um lance alterado", async () => {
+// The same SQL commands the README hands to the reviewer.
+describe("GET /api/lots/:id/audit: tampering directly in the database", () => {
+  it("bid amount changed", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE bids SET amount_cents = amount_cents + 100 WHERE lot_id = '${lot.id}' AND seq = 1`,
@@ -174,7 +174,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     ])
   })
 
-  it("último lance apagado", async () => {
+  it("last bid deleted", async () => {
     const { lot } = await lotWithBids()
     await run(
       `DELETE FROM bids WHERE lot_id = '${lot.id}' AND seq = (SELECT max(seq) FROM bids WHERE lot_id = '${lot.id}')`,
@@ -189,7 +189,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     )
   })
 
-  it("lance falso inserido", async () => {
+  it("fake bid inserted", async () => {
     const { lot } = await lotWithBids()
     await run(
       `INSERT INTO bids (lot_id, bidder_id, seq, amount_cents, created_at, mac)
@@ -203,7 +203,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect(body.bids).toHaveLength(4)
   })
 
-  it("seq trocado entre dois lances", async () => {
+  it("seq swapped between two bids", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE bids SET seq = 99 WHERE lot_id = '${lot.id}' AND seq = 1`,
@@ -216,7 +216,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect(body.firstInvalidSeq).toBe(1)
   })
 
-  it("lance removido do meio", async () => {
+  it("bid removed from the middle", async () => {
     const { lot } = await lotWithBids()
     await run(`DELETE FROM bids WHERE lot_id = '${lot.id}' AND seq = 2`)
 
@@ -225,7 +225,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect(body.firstInvalidSeq).toBe(3)
   })
 
-  it("licitante de um lance trocado", async () => {
+  it("a bid's bidder swapped", async () => {
     const { lot, bruno } = await lotWithBids()
     await run(
       `UPDATE bids SET bidder_id = '${bruno.id}' WHERE lot_id = '${lot.id}' AND seq = 1`,
@@ -233,7 +233,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect((await audit(lot.id)).json().firstInvalidSeq).toBe(1)
   })
 
-  it("horário de um lance alterado", async () => {
+  it("a bid's time changed", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE bids SET created_at = created_at + interval '1 second' WHERE lot_id = '${lot.id}' AND seq = 2`,
@@ -241,7 +241,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect((await audit(lot.id)).json().firstInvalidSeq).toBe(2)
   })
 
-  it("mac de um lance editado", async () => {
+  it("a bid's mac edited", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE bids SET mac = repeat('a', 64) WHERE lot_id = '${lot.id}' AND seq = 2`,
@@ -249,7 +249,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect((await audit(lot.id)).json().firstInvalidSeq).toBe(2)
   })
 
-  it("valor atual ou líder do lote alterados", async () => {
+  it("current bid or lot leader changed", async () => {
     const { lot, bruno } = await lotWithBids()
     await run(
       `UPDATE lots SET current_bid_cents = 999999 WHERE id = '${lot.id}'`,
@@ -267,7 +267,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect(body.issues).toEqual(["LOT_STATE_MISMATCH"])
   })
 
-  it("lance inicial ou incremento alterados depois dos lances", async () => {
+  it("starting bid or increment changed after the bids", async () => {
     const { lot } = await lotWithBids()
     await run(`UPDATE lots SET starting_bid_cents = 1 WHERE id = '${lot.id}'`)
     expect((await audit(lot.id)).json()).toMatchObject({
@@ -276,7 +276,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     })
   })
 
-  it("início do lote alterado, mesmo sem lances", async () => {
+  it("lot start changed, even with no bids", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id)
     await run(
@@ -287,7 +287,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect(body.issues).toContain("HEAD_MISMATCH")
   })
 
-  it("head_mac e bid_count reescritos para esconder a remoção", async () => {
+  it("head_mac and bid_count rewritten to hide the removal", async () => {
     const { lot } = await lotWithBids()
     await run(
       `DELETE FROM bids WHERE lot_id = '${lot.id}' AND seq = 3`,
@@ -296,7 +296,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect((await audit(lot.id)).json().verdict).toBe("tampered")
   })
 
-  it("a impressão digital muda quando o head_mac é mexido", async () => {
+  it("the fingerprint changes when head_mac is touched", async () => {
     const { lot } = await lotWithBids()
     const before = (await audit(lot.id)).json().fingerprint
     await run(
@@ -307,7 +307,7 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
     expect(body.verdict).toBe("tampered")
   })
 
-  it("lote liquidado e depois adulterado também é detectado", async () => {
+  it("a lot that is settled and then tampered with is also detected", async () => {
     const { lot } = await lotWithBids()
     await settleLot(lot.id, () => addMs(T0, minutes(61)))
     await run(
@@ -320,8 +320,8 @@ describe("GET /api/lots/:id/audit: adulteração direto no banco", () => {
   })
 })
 
-describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)", () => {
-  it("alterar ends_at é detectado", async () => {
+describe("GET /api/lots/:id/audit: end time, cancellation and settlement (chain v2)", () => {
+  it("changing ends_at is detected", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE lots SET ends_at = ends_at + interval '1 day' WHERE id = '${lot.id}'`,
@@ -332,7 +332,7 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     expect(body.issues).toContain("ENDS_AT_MISMATCH")
   })
 
-  it("alterar original_ends_at é detectado desde o lance #1", async () => {
+  it("changing original_ends_at is detected from bid #1", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE lots SET original_ends_at = original_ends_at + interval '1 day' WHERE id = '${lot.id}'`,
@@ -342,9 +342,9 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     expect(body.firstInvalidSeq).toBe(1)
   })
 
-  it("apagar cancelled_at de um lote cancelado é detectado", async () => {
+  it("clearing cancelled_at on a cancelled lot is detected", async () => {
     const { lot, auctioneer } = await lotWithBids()
-    // lote ainda no ar: cancela pelo serviço, como a API faz
+    // lot still live: cancel through the service, as the API does
     await cancelLot(lot.id, auctioneer.id, { confirmBids: true }, T0)
     expect((await audit(lot.id)).json().verdict).toBe("intact")
 
@@ -354,7 +354,7 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     expect(body.issues).toEqual(["HEAD_MISMATCH"])
   })
 
-  it("preencher settled_at sem liquidar é detectado", async () => {
+  it("filling settled_at without settling is detected", async () => {
     const { lot } = await lotWithBids()
     await run(`UPDATE lots SET settled_at = now() WHERE id = '${lot.id}'`)
     const body = (await audit(lot.id)).json()
@@ -362,7 +362,7 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     expect(body.issues).toEqual(["HEAD_MISMATCH"])
   })
 
-  it("apagar settled_at de um lote liquidado é detectado", async () => {
+  it("clearing settled_at on a settled lot is detected", async () => {
     const { lot } = await lotWithBids()
     await settleLot(lot.id, () => addMs(T0, minutes(61)))
     expect((await audit(lot.id)).json().verdict).toBe("intact")
@@ -371,7 +371,7 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     expect((await audit(lot.id)).json().verdict).toBe("tampered")
   })
 
-  it("alterar o fim gravado em um lance invalida aquele lance", async () => {
+  it("changing the end time stored on a bid invalidates that bid", async () => {
     const { lot } = await lotWithBids()
     await run(
       `UPDATE bids SET ends_at_after = ends_at_after + interval '1 hour' WHERE lot_id = '${lot.id}' AND seq = 2`,
@@ -379,11 +379,11 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     expect((await audit(lot.id)).json().firstInvalidSeq).toBe(2)
   })
 
-  it("mostra qual lance prorrogou o fim", async () => {
+  it("shows which bid extended the end time", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({ balanceCents: 100_000 })
     const lot = await createLot(auctioneer.id)
-    // 1 minuto antes do fim: o anti-sniping empurra o fim para 2 min depois
+    // 1 minute before the end: anti-sniping pushes the end to 2 min later
     const at = addMs(T0, minutes(59))
     await placeBid(
       { lotId: lot.id, bidderId: ana.id, amountCents: 10_000 },
@@ -396,7 +396,7 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
     )
     expect(body.endsAt).toBe(body.bids[0].extendedEndsAt)
 
-    // desfazer a prorrogação no lote é detectado
+    // undoing the extension on the lot is detected
     await run(
       `UPDATE lots SET ends_at = original_ends_at WHERE id = '${lot.id}'`,
     )
@@ -404,8 +404,8 @@ describe("GET /api/lots/:id/audit: fim, cancelamento e liquidação (cadeia v2)"
   })
 })
 
-describe("GET /api/lots/:id/audit: lotes da cadeia v1", () => {
-  it("lote v1 continua íntegro e o fim dele fica fora da cadeia", async () => {
+describe("GET /api/lots/:id/audit: chain v1 lots", () => {
+  it("a v1 lot stays intact and its end time is outside the chain", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({ balanceCents: 100_000 })
     const lot = await createLot(auctioneer.id, { chainVersion: 1 })
@@ -417,14 +417,14 @@ describe("GET /api/lots/:id/audit: lotes da cadeia v1", () => {
     expect(body).toMatchObject({ verdict: "intact", chainVersion: 1 })
     expect(body.bids[0].extendedEndsAt).toBeNull()
 
-    // limite da v1: alterar o fim não é detectado
+    // v1 limit: changing the end time is not detected
     await run(
       `UPDATE lots SET ends_at = ends_at + interval '1 day' WHERE id = '${lot.id}'`,
     )
     expect((await audit(lot.id)).json().verdict).toBe("intact")
   })
 
-  it("lance e liquidação num lote v1 seguem a fórmula antiga", async () => {
+  it("bids and settlement on a v1 lot follow the old formula", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({ balanceCents: 100_000 })
     const lot = await createLot(auctioneer.id, { chainVersion: 1 })

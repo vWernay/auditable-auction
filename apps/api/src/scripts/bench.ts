@@ -1,14 +1,14 @@
-// Cria um banco com volume (~50 mil lances) e mostra o plano das consultas das listagens.
-// Uso: pnpm --filter api db:bench [--no-reset]
-// Os dados são só para medir: os MACs são falsos e as cadeias não conferem.
+// Creates a database with volume (~50k bids) and shows the query plans of the listings.
+// Usage: pnpm --filter api db:bench [--no-reset]
+// The data is only for measuring: the MACs are fake and the chains do not verify.
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
 
 const baseUrl = process.env.DATABASE_URL
-if (!baseUrl) throw new Error("DATABASE_URL não definida")
+if (!baseUrl) throw new Error("DATABASE_URL is not set")
 
-const BENCH_DB = "leilao_bench"
+const BENCH_DB = "auction_bench"
 const adminUrl = new URL(baseUrl)
 adminUrl.pathname = "/postgres"
 const benchUrl = new URL(baseUrl)
@@ -37,14 +37,14 @@ async function populate(db: pg.Pool) {
 
   await db.query(`
     insert into users (id, name, email, password_hash, role, balance_cents)
-    select gen_random_uuid(), 'Leiloeiro ' || g, 'a' || g || '@bench.test', 'x', 'auctioneer', 0
+    select gen_random_uuid(), 'Auctioneer ' || g, 'a' || g || '@bench.test', 'x', 'auctioneer', 0
     from generate_series(1, 20) g;
     insert into users (id, name, email, password_hash, role, balance_cents)
-    select gen_random_uuid(), 'Licitante ' || g, 'b' || g || '@bench.test', 'x', 'bidder', 100000000
+    select gen_random_uuid(), 'Bidder ' || g, 'b' || g || '@bench.test', 'x', 'bidder', 100000000
     from generate_series(1, 2000) g;
   `)
 
-  // 20 mil lotes: 60% encerrados, 20% ao vivo, 10% agendados, 10% cancelados
+  // 20k lots: 60% ended, 20% live, 10% scheduled, 10% cancelled
   await db.query(`
     with a as (select array_agg(id) ids from users where role = 'auctioneer'),
     base as (
@@ -67,7 +67,7 @@ async function populate(db: pg.Pool) {
     from base, a;
   `)
 
-  // lances: de 0 a 8 por lote que já começou (~60 mil no total)
+  // bids: 0 to 8 per lot that has already started (~60k in total)
   await db.query(`
     update lots set bid_count = floor(random() * 9)::int
     where starts_at <= now() and cancelled_at is null;
@@ -82,7 +82,7 @@ async function populate(db: pg.Pool) {
     where bid_count > 0;
   `)
 
-  // liquida os lotes encerrados com lances
+  // settle the ended lots that have bids
   await db.query(`
     update lots set settled_at = ends_at where ends_at <= now() and cancelled_at is null;
     insert into receipts (id, lot_id, winner_id, amount_cents, chain_mac, issued_at)
@@ -120,7 +120,7 @@ try {
   )
   console.log("volume:", counts.rows[0])
 
-  // Um licitante com muitos lances e um leiloeiro com muitos lotes
+  // A bidder with many bids and an auctioneer with many lots
   const [{ bidder }] = (
     await db.query(
       `select bidder_id bidder from bids group by bidder_id order by count(*) desc limit 1`,
@@ -132,27 +132,27 @@ try {
     )
   ).rows
 
-  // Cópias das consultas do app (lots/service.ts, bidder/routes.ts, wallet/balance.ts)
+  // Copies of the app's queries (lots/service.ts, bidder/routes.ts, wallet/balance.ts)
   await explain(
     db,
-    "Vitrine: lotes ao vivo",
+    "Catalog: live lots",
     `select * from lots where cancelled_at is null and starts_at <= now() and ends_at > now()
      order by ends_at, id limit 20 offset 0`,
   )
   await explain(
     db,
-    "Vitrine: lotes encerrados",
+    "Catalog: ended lots",
     `select * from lots where cancelled_at is null and ends_at <= now()
      order by ends_at desc, id limit 20 offset 0`,
   )
   await explain(
     db,
-    "Vitrine: sem filtro",
+    "Catalog: no filter",
     `select * from lots where cancelled_at is null order by created_at desc, id limit 20 offset 0`,
   )
   await explain(
     db,
-    "Vitrine: busca por texto",
+    "Catalog: text search",
     `select * from lots where cancelled_at is null
        and (title ilike $1 or attributes->>'set' ilike $1)
      order by created_at desc, id limit 20`,
@@ -160,7 +160,7 @@ try {
   )
   await explain(
     db,
-    "Vitrine: busca por texto raro (usa o índice trigram)",
+    "Catalog: rare text search (uses the trigram index)",
     `select * from lots where cancelled_at is null
        and (title ilike $1 or attributes->>'set' ilike $1)
      order by created_at desc, id limit 20`,
@@ -168,45 +168,45 @@ try {
   )
   await explain(
     db,
-    "Vitrine: total de lotes ao vivo (count da paginação)",
+    "Catalog: total live lots (pagination count)",
     `select count(*) from lots where cancelled_at is null and starts_at <= now() and ends_at > now()`,
   )
   await explain(
     db,
-    "Painel do leiloeiro: lotes do leiloeiro",
+    "Auctioneer dashboard: the auctioneer's lots",
     `select l.*, r.* from lots l left join receipts r on r.lot_id = l.id
      where l.auctioneer_id = $1 order by l.created_at desc, l.id limit 20`,
     [auctioneer],
   )
   await explain(
     db,
-    "Painel do leiloeiro: total recebido",
+    "Auctioneer dashboard: total received",
     `select coalesce(sum(r.amount_cents), 0) from receipts r
      join lots l on l.id = r.lot_id where l.auctioneer_id = $1`,
     [auctioneer],
   )
   await explain(
     db,
-    "Meus arremates: lotes em que dei lance",
+    "My bids: lots I have bid on",
     `select lot_id, max(amount_cents) from bids where bidder_id = $1 group by lot_id`,
     [bidder],
   )
   await explain(
     db,
-    "Carteira: valor comprometido",
+    "Wallet: committed amount",
     `select coalesce(sum(current_bid_cents), 0) from lots
      where leader_id = $1 and settled_at is null and cancelled_at is null`,
     [bidder],
   )
   await explain(
     db,
-    "Comprovantes do vencedor",
+    "Winner receipts",
     `select * from receipts where winner_id = $1 order by issued_at desc limit 20`,
     [bidder],
   )
   await explain(
     db,
-    "Worker: lotes para liquidar",
+    "Worker: lots to settle",
     `select id from lots where ends_at <= now() and settled_at is null and cancelled_at is null
      order by ends_at`,
   )

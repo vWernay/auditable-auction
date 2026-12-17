@@ -10,7 +10,7 @@ export function AppFooter() {
             Mesa de Lances
           </Text>
           <Anchor href="/api/docs" size="sm" c="dimmed" target="_blank">
-            Documentação da API
+            API documentation
           </Anchor>
         </Group>
       </Container>

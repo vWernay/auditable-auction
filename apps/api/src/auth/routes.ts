@@ -14,7 +14,7 @@ import {
   startSession,
 } from "./sessions.js"
 
-// Usado para gastar o mesmo tempo de verificação quando o e-mail não existe.
+// Spends the same verification time when the email does not exist.
 const dummyHash = await argon2.hash("dummy-password")
 
 const email = z.string().trim().toLowerCase().pipe(z.email())
@@ -34,7 +34,7 @@ function isUniqueViolation(err: unknown): boolean {
 const MINUTE = 60_000
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
-  // Antes de qualquer hash de senha, para o limite também proteger a CPU
+  // Before any password hashing, so the limit also protects the CPU
   const registerLimit = limitBy(app, {
     name: "register-ip",
     max: 5,
@@ -69,7 +69,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request, reply) => {
-      // O papel nunca vem do corpo: todo cadastro público é licitante
+      // The role never comes from the body: every public sign-up is a bidder
       const { name, email, password } = request.body
       const passwordHash = await argon2.hash(password)
 
@@ -87,11 +87,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.code(201).send(user)
       } catch (err) {
         if (isUniqueViolation(err)) {
-          // Não diz que o e-mail já existe. O hash acima roda nos dois casos
+          // Doesn't say the email already exists. The hash above runs in both cases
           throw new AppError(
             400,
             "REGISTRATION_FAILED",
-            "Não foi possível concluir o cadastro com esses dados.",
+            "Could not complete sign-up with these details.",
           )
         }
         throw err
@@ -120,7 +120,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new AppError(
           401,
           "INVALID_CREDENTIALS",
-          "E-mail ou senha inválidos.",
+          "Invalid email or password.",
         )
       }
 
@@ -134,7 +134,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   )
 
-  // Sem login também responde 204: sair duas vezes não é erro
+  // Also answers 204 without a session: logging out twice is not an error
   app.post("/logout", async (request, reply) => {
     const token = request.cookies[SESSION_COOKIE]
     if (token) await revokeSession(token)
@@ -160,7 +160,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         .where(eq(users.id, request.user.sub))
 
       if (!user) {
-        throw new AppError(401, "UNAUTHENTICATED", "Faça login para continuar.")
+        throw new AppError(401, "UNAUTHENTICATED", "Log in to continue.")
       }
       return user
     },

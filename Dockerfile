@@ -16,7 +16,7 @@ WORKDIR /app
 RUN npm install -g pnpm@12.15.0
 ENV NODE_ENV=production
 
-# Dependências de produção da API
+# API production dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/

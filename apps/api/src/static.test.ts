@@ -29,8 +29,8 @@ afterAll(async () => {
 const get = (url: string, headers: Record<string, string> = {}) =>
   withSite.inject({ method: "GET", url, headers })
 
-describe("site servido pela API", () => {
-  it("serve o index.html na raiz, sem cache", async () => {
+describe("site served by the API", () => {
+  it("serves index.html at the root, without caching", async () => {
     const response = await get("/", html)
     expect(response.statusCode).toBe(200)
     expect(response.headers["content-type"]).toContain("text/html")
@@ -38,7 +38,7 @@ describe("site servido pela API", () => {
     expect(response.headers["cache-control"]).toBe("no-cache")
   })
 
-  it("arquivos com hash em /assets/ ficam em cache para sempre", async () => {
+  it("hashed files under /assets/ are cached forever", async () => {
     const response = await get("/assets/app-abc123.js")
     expect(response.statusCode).toBe(200)
     expect(response.headers["cache-control"]).toBe(
@@ -46,47 +46,47 @@ describe("site servido pela API", () => {
     )
   })
 
-  it("arquivos sem hash são sempre revalidados", async () => {
+  it("files without a hash are always revalidated", async () => {
     const response = await get("/favicon.svg")
     expect(response.statusCode).toBe(200)
     expect(response.headers["cache-control"]).toBe("no-cache")
   })
 
-  it("endereços do site caem no index.html (rotas do React)", async () => {
-    for (const url of ["/lotes/abc", "/entrar", "/?status=ended&page=2"]) {
+  it("site addresses fall back to index.html (React routes)", async () => {
+    for (const url of ["/lots/abc", "/login", "/?status=ended&page=2"]) {
       const response = await get(url, html)
       expect(response.statusCode, url).toBe(200)
       expect(response.body, url).toContain("<title>site</title>")
     }
   })
 
-  it("a API continua respondendo e rotas /api desconhecidas dão 404 em JSON", async () => {
+  it("the API still answers and unknown /api routes return a JSON 404", async () => {
     const health = await get("/api/health", html)
     expect(health.statusCode).toBe(200)
     expect(health.json()).toEqual({ status: "ok" })
 
-    const missing = await get("/api/nao-existe", html)
+    const missing = await get("/api/does-not-exist", html)
     expect(missing.statusCode).toBe(404)
     expect(missing.json().error.code).toBe("NOT_FOUND")
   })
 
-  it("quem não pede página recebe 404 em JSON, não o index.html", async () => {
-    const response = await get("/lotes/abc", { accept: "application/json" })
+  it("clients that do not ask for a page get a JSON 404, not index.html", async () => {
+    const response = await get("/lots/abc", { accept: "application/json" })
     expect(response.statusCode).toBe(404)
     expect(response.json().error.code).toBe("NOT_FOUND")
   })
 
-  it("só o GET cai no index.html", async () => {
+  it("only GET falls back to index.html", async () => {
     const response = await withSite.inject({
       method: "POST",
-      url: "/lotes/abc",
+      url: "/lots/abc",
       headers: html,
     })
     expect(response.statusCode).toBe(404)
     expect(response.json().error.code).toBe("NOT_FOUND")
   })
 
-  it("não entrega arquivos de fora da pasta do site", async () => {
+  it("does not serve files from outside the site folder", async () => {
     for (const url of [
       "/../package.json",
       "/%2e%2e/package.json",
@@ -97,7 +97,7 @@ describe("site servido pela API", () => {
     }
   })
 
-  it("sem a pasta do site, a raiz continua sendo 404 em JSON", async () => {
+  it("without the site folder, the root is still a JSON 404", async () => {
     const response = await apiOnly.inject({
       method: "GET",
       url: "/",

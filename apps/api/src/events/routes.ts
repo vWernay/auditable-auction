@@ -8,7 +8,7 @@ import { type LotEvent, lotEvents } from "./bus.js"
 
 type Options = { heartbeatMs: number }
 
-// Heroku fecha conexões paradas por volta de 55s, então o ping vai antes disso
+// Heroku closes idle connections at around 55s, so the ping goes out before that
 export const DEFAULT_HEARTBEAT_MS = 20_000
 
 export const eventRoutes: FastifyPluginAsyncZod<Options> = async (
@@ -24,7 +24,7 @@ export const eventRoutes: FastifyPluginAsyncZod<Options> = async (
         .select({ id: lots.id })
         .from(lots)
         .where(eq(lots.id, lotId))
-      if (!lot) throw new AppError(404, "NOT_FOUND", "Lote não encontrado.")
+      if (!lot) throw new AppError(404, "NOT_FOUND", "Lot not found.")
 
       reply.hijack()
       const res = reply.raw
@@ -33,7 +33,7 @@ export const eventRoutes: FastifyPluginAsyncZod<Options> = async (
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
-        // evita que proxies segurem a resposta em buffer
+        // keeps proxies from buffering the response
         "X-Accel-Buffering": "no",
       })
       res.write("retry: 3000\n: connected\n\n")

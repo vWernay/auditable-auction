@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { db } from "./client.js"
 
-// Com poucos dados o planner prefere varrer a tabela; desligar o seq scan
-// mostra se o índice atende a consulta.
+// With little data the planner prefers scanning the table; turning off seq scan
+// shows whether the index serves the query.
 async function planWithoutSeqScan(query: string) {
   return db.transaction(async (tx) => {
     await tx.execute(sql`set local enable_seqscan = off`)
@@ -12,8 +12,8 @@ async function planWithoutSeqScan(query: string) {
   })
 }
 
-describe("índices das listagens", () => {
-  it("existem todos os índices esperados e a extensão pg_trgm", async () => {
+describe("listing indexes", () => {
+  it("all expected indexes and the pg_trgm extension exist", async () => {
     const result = await db.execute(
       sql`select indexname from pg_indexes where schemaname = 'public'`,
     )
@@ -35,7 +35,7 @@ describe("índices das listagens", () => {
     expect(ext.rows).toHaveLength(1)
   })
 
-  it("a busca por texto usa os índices trigram", async () => {
+  it("text search uses the trigram indexes", async () => {
     const plan = await planWithoutSeqScan(
       `select * from lots where title ilike '%lotus%' or attributes->>'set' ilike '%lotus%'`,
     )
@@ -43,7 +43,7 @@ describe("índices das listagens", () => {
     expect(plan).toContain("lots_set_trgm_idx")
   })
 
-  it("'Meus arremates' usa o índice de lances por licitante", async () => {
+  it("'My bids' uses the bids-by-bidder index", async () => {
     const plan = await planWithoutSeqScan(
       `select lot_id, max(amount_cents) from bids
        where bidder_id = '00000000-0000-4000-8000-000000000000' group by lot_id`,
@@ -51,7 +51,7 @@ describe("índices das listagens", () => {
     expect(plan).toContain("bids_bidder_lot_idx")
   })
 
-  it("o painel do leiloeiro lê os lotes na ordem do índice", async () => {
+  it("the auctioneer dashboard reads lots in index order", async () => {
     const plan = await planWithoutSeqScan(
       `select * from lots where auctioneer_id = '00000000-0000-4000-8000-000000000000'
        order by created_at desc, id limit 20`,
@@ -60,14 +60,14 @@ describe("índices das listagens", () => {
     expect(plan).not.toContain("Sort")
   })
 
-  it("a vitrine ordena pelos índices parciais", async () => {
+  it("the catalog orders by the partial indexes", async () => {
     const plan = await planWithoutSeqScan(
       `select * from lots where cancelled_at is null order by created_at desc, id limit 20`,
     )
     expect(plan).toContain("lots_showcase_created_idx")
   })
 
-  it("os comprovantes de um vencedor usam o índice de winner_id", async () => {
+  it("a winner's receipts use the winner_id index", async () => {
     const plan = await planWithoutSeqScan(
       `select * from receipts where winner_id = '00000000-0000-4000-8000-000000000000'`,
     )

@@ -24,12 +24,12 @@ async function loadUser(request: FastifyRequest) {
 export async function authenticate(request: FastifyRequest) {
   const user = await loadUser(request)
   if (!user) {
-    throw new AppError(401, "UNAUTHENTICATED", "Faça login para continuar.")
+    throw new AppError(401, "UNAUTHENTICATED", "Log in to continue.")
   }
   request.user = user
 }
 
-// Para rotas públicas que mostram algo a mais quando há sessão
+// For public routes that show extra data when there is a session
 export async function optionalUser(request: FastifyRequest) {
   return loadUser(request)
 }
@@ -41,7 +41,7 @@ export function requireRole(role: UserRole) {
       throw new AppError(
         403,
         "FORBIDDEN",
-        "Seu perfil não tem permissão para esta ação.",
+        "Your account is not allowed to do this.",
       )
     }
   }

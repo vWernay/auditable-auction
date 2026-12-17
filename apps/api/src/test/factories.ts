@@ -23,8 +23,8 @@ export async function createUser(
     .insert(users)
     .values({
       id,
-      name: "Teste",
-      email: `${id}@teste.com`,
+      name: "Test",
+      email: `${id}@example.com`,
       passwordHash: "x",
       role: "bidder",
       ...overrides,
@@ -33,7 +33,7 @@ export async function createUser(
   return user
 }
 
-// Lote ao vivo entre T0 e T0 + 1h, com head_mac inicial correto.
+// Live lot between T0 and T0 + 1h, with a correct initial head_mac.
 export async function createLot(
   auctioneerId: string,
   overrides: Partial<typeof lots.$inferInsert> = {},
@@ -49,9 +49,9 @@ export async function createLot(
     .values({
       id,
       auctioneerId,
-      scryfallId: "teste",
-      title: "Carta de teste",
-      imageUrl: "https://exemplo.com/carta.png",
+      scryfallId: "test",
+      title: "Test card",
+      imageUrl: "https://example.com/card.png",
       attributes: {},
       startingBidCents,
       minIncrementCents,

@@ -4,7 +4,7 @@ type Lot = typeof lots.$inferSelect
 
 export type LotStatus = "cancelled" | "scheduled" | "live" | "ended"
 
-// O status é sempre calculado pelo horário, nunca gravado
+// Status is always computed from the time, never stored
 export function lotStatus(
   lot: Pick<Lot, "cancelledAt" | "startsAt" | "endsAt">,
   now: Date,

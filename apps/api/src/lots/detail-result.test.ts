@@ -28,7 +28,7 @@ const live = () => ({
 })
 
 describe("GET /api/lots/:id: result", () => {
-  it("fica vazio enquanto o lote não terminou", async () => {
+  it("stays empty until the lot ends", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id, live())
     expect((await detail(lot.id)).result).toEqual({
@@ -39,7 +39,7 @@ describe("GET /api/lots/:id: result", () => {
     })
   })
 
-  it("lote encerrado sem lances é 'unsold'", async () => {
+  it("an ended lot with no bids is 'unsold'", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id)
     expect((await detail(lot.id)).result).toMatchObject({
@@ -48,7 +48,7 @@ describe("GET /api/lots/:id: result", () => {
     })
   })
 
-  it("lote encerrado com lances e ainda não liquidado é 'settling'", async () => {
+  it("an ended lot with bids that is not yet settled is 'settling'", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({ balanceCents: 100_000 })
     const lot = await createLot(auctioneer.id)
@@ -64,11 +64,11 @@ describe("GET /api/lots/:id: result", () => {
     })
   })
 
-  it("depois da liquidação traz o comprovante e o vencedor só por pseudônimo", async () => {
+  it("after settlement it has the receipt and the winner only by pseudonym", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({
-      name: "Ana Secreta",
-      email: "ana.secreta@teste.com",
+      name: "Ana Secret",
+      email: "ana.secret@example.com",
       balanceCents: 100_000,
     })
     const lot = await createLot(auctioneer.id)
@@ -77,7 +77,7 @@ describe("GET /api/lots/:id: result", () => {
       () => addMs(T0, minutes(10)),
     )
     const settled = await settleLot(lot.id, () => addMs(T0, minutes(61)))
-    if (settled.outcome !== "sold") throw new Error("não liquidou")
+    if (settled.outcome !== "sold") throw new Error("did not settle")
 
     const response = await app.inject({
       method: "GET",
@@ -89,12 +89,12 @@ describe("GET /api/lots/:id: result", () => {
       receiptId: settled.receiptId,
       winnerPseudonym: chain.pseudonym(lot.id, ana.id),
     })
-    expect(response.body).not.toContain("Ana Secreta")
-    expect(response.body).not.toContain("ana.secreta")
+    expect(response.body).not.toContain("Ana Secret")
+    expect(response.body).not.toContain("ana.secret")
     expect(response.body).not.toContain(ana.id)
   })
 
-  it("lote cancelado não tem resultado", async () => {
+  it("a cancelled lot has no result", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id, { cancelledAt: T0 })
     expect((await detail(lot.id)).result.outcome).toBeNull()

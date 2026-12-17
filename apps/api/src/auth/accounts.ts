@@ -12,7 +12,7 @@ const accountSchema = z.object({
   role: z.enum(userRole.enumValues),
 })
 
-// Usado pelo script user:create. O cadastro pela API só cria licitantes
+// Used by the user:create script. API sign-up only creates bidders
 export async function createAccount(input: z.input<typeof accountSchema>) {
   const { password, ...rest } = accountSchema.parse(input)
   const passwordHash = await argon2.hash(password)

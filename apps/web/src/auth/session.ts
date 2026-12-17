@@ -11,7 +11,7 @@ type GuardArgs = {
   location: { href: string }
 }
 
-// "Sem sessão" é um resultado normal (null). Não tratamos como erro
+// "No session" is a normal result (null), not an error
 export const sessionQuery = {
   queryKey: ["session"],
   queryFn: async (): Promise<SessionUser | null> => {
@@ -23,38 +23,38 @@ export const sessionQuery = {
     }
   },
   staleTime: 30_000,
-  // Sem repetir. Com a API fora do ar, a tela precisa se resolver na hora
+  // No retries. With the API down, the screen has to settle right away
   retry: false,
 } as const
 
 export const fetchSession = (queryClient: QueryClient) =>
   queryClient.fetchQuery(sessionQuery)
 
-// Sem login, vai para a tela de entrada e volta pra cá depois
+// Without a session, goes to the login screen and comes back here afterwards
 export function requireRole(role: Role) {
   return async ({ context, location }: GuardArgs) => {
     const user = await fetchSession(context.queryClient)
     if (!user) {
-      throw redirect({ to: "/entrar", search: { redirect: location.href } })
+      throw redirect({ to: "/login", search: { redirect: location.href } })
     }
     if (user.role !== role) throw redirect({ to: "/" })
     return { user }
   }
 }
 
-// Telas de entrar e cadastrar não fazem sentido para quem já está logado
+// Login and signup screens make no sense for someone already logged in
 export async function requireGuest({ context }: Pick<GuardArgs, "context">) {
   const user = await fetchSession(context.queryClient).catch(() => null)
   if (user) throw redirect({ to: "/" })
 }
 
-// Só aceita caminho do próprio site, para o parâmetro não virar redirecionamento aberto
+// Only accepts paths on this site, so the parameter cannot become an open redirect
 export function safeRedirect(target: string | undefined) {
   if (target?.startsWith("/") && !target.startsWith("//")) return target
   return "/"
 }
 
-// Depois de entrar ou cadastrar, guarda o usuário e descarta o resto do cache
+// After login or signup, stores the user and drops the rest of the cache
 export function setSession(queryClient: QueryClient, user: SessionUser) {
   queryClient.removeQueries({
     predicate: (q) => q.queryKey[0] !== sessionQuery.queryKey[0],
@@ -62,7 +62,7 @@ export function setSession(queryClient: QueryClient, user: SessionUser) {
   queryClient.setQueryData(sessionQuery.queryKey, user)
 }
 
-// Depois de sair, volta tudo ao estado inicial; a sessão recarrega como null
+// After logout, everything goes back to the initial state; the session reloads as null
 export function clearSession(queryClient: QueryClient) {
   return queryClient.resetQueries()
 }

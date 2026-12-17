@@ -30,22 +30,22 @@ const AFTER_END = () => addMs(T0, minutes(61))
 const bid = (lotId: string, bidderId: string, amountCents: number, at = 10) =>
   placeBid({ lotId, bidderId, amountCents }, () => addMs(T0, minutes(at)))
 
-describe("depósito grava no extrato", () => {
-  it("cada depósito vira uma linha com o saldo depois dele", async () => {
+describe("a deposit is written to the ledger", () => {
+  it("each deposit becomes a row with the balance after it", async () => {
     const { id, cookies } = await signUp(app, "bidder")
     await deposit(id, 10_000)
     await deposit(id, 2_500)
 
     const body = (await entries(cookies)).json()
     expect(body.total).toBe(2)
-    // mais recente primeiro
+    // newest first
     expect(body.items).toMatchObject([
       { kind: "deposit", amountCents: 2_500, balanceAfterCents: 12_500 },
       { kind: "deposit", amountCents: 10_000, balanceAfterCents: 10_000 },
     ])
   })
 
-  it("a API de depósito também grava", async () => {
+  it("the deposit API writes too", async () => {
     const { cookies } = await signUp(app, "bidder")
     await app.inject({
       method: "POST",
@@ -61,7 +61,7 @@ describe("depósito grava no extrato", () => {
     })
   })
 
-  it("um depósito recusado não deixa linha", async () => {
+  it("a rejected deposit leaves no row", async () => {
     const { cookies } = await signUp(app, "bidder")
     await app.inject({
       method: "POST",
@@ -73,10 +73,10 @@ describe("depósito grava no extrato", () => {
   })
 })
 
-describe("liquidação grava débito e crédito", () => {
+describe("settlement writes a debit and a credit", () => {
   async function soldLot() {
     const auctioneer = await signUp(app, "auctioneer")
-    const winner = await signUp(app, "bidder", "ganhador@teste.com")
+    const winner = await signUp(app, "bidder", "winner@example.com")
     await deposit(winner.id, 50_000)
     const lot = await createLot(auctioneer.id, { title: "Black Lotus" })
     await bid(lot.id, winner.id, 12_000)
@@ -84,7 +84,7 @@ describe("liquidação grava débito e crédito", () => {
     return { auctioneer, winner, lot }
   }
 
-  it("o vencedor vê o débito e o leiloeiro vê o crédito, com o nome do lote", async () => {
+  it("the winner sees the debit and the auctioneer sees the credit, with the lot title", async () => {
     const { auctioneer, winner } = await soldLot()
 
     const bidderView = (await entries(winner.cookies)).json()
@@ -105,23 +105,23 @@ describe("liquidação grava débito e crédito", () => {
     })
   })
 
-  it("lote sem lances ou cancelado não mexe no extrato", async () => {
+  it("a lot with no bids or a cancelled one does not touch the ledger", async () => {
     const auctioneer = await signUp(app, "auctioneer")
     const lot = await createLot(auctioneer.id)
     await settleLot(lot.id, AFTER_END)
     expect((await entries(auctioneer.cookies)).json().total).toBe(0)
   })
 
-  it("cada usuário só vê o próprio extrato", async () => {
+  it("each user only sees their own ledger", async () => {
     const { winner } = await soldLot()
-    const other = await signUp(app, "bidder", "outro@teste.com")
+    const other = await signUp(app, "bidder", "other@example.com")
     expect((await entries(other.cookies)).json().total).toBe(0)
     expect((await entries(winner.cookies)).json().total).toBeGreaterThan(0)
   })
 })
 
 describe("GET /api/wallet/entries", () => {
-  it("exige login", async () => {
+  it("requires login", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/api/wallet/entries",
@@ -129,7 +129,7 @@ describe("GET /api/wallet/entries", () => {
     expect(response.statusCode).toBe(401)
   })
 
-  it("pagina do mais recente para o mais antigo", async () => {
+  it("pages from newest to oldest", async () => {
     const { id, cookies } = await signUp(app, "bidder")
     for (let n = 1; n <= 5; n++) await deposit(id, n * 100)
 
@@ -144,7 +144,7 @@ describe("GET /api/wallet/entries", () => {
     expect(first.total).toBe(5)
   })
 
-  it("recusa limite fora da faixa", async () => {
+  it("rejects a limit out of range", async () => {
     const { cookies } = await signUp(app, "bidder")
     for (const query of ["?limit=0", "?limit=101", "?offset=-1"]) {
       expect((await entries(cookies, query)).statusCode).toBe(400)
@@ -152,7 +152,7 @@ describe("GET /api/wallet/entries", () => {
   })
 })
 
-describe("o extrato só aceita inserção", () => {
+describe("the ledger is append-only", () => {
   async function oneEntry() {
     const user = await createUser()
     await deposit(user.id, 1_000)
@@ -160,7 +160,7 @@ describe("o extrato só aceita inserção", () => {
     return entry
   }
 
-  it("recusa UPDATE e DELETE", async () => {
+  it("rejects UPDATE and DELETE", async () => {
     const entry = await oneEntry()
     await expect(
       db
@@ -174,7 +174,7 @@ describe("o extrato só aceita inserção", () => {
     expect(await db.select().from(walletEntries)).toHaveLength(1)
   })
 
-  it("recusa débito com valor positivo e valor zero", async () => {
+  it("rejects a debit with a positive amount and a zero amount", async () => {
     const user = await createUser()
     const insert = (kind: "lot_debit" | "deposit", amountCents: number) =>
       db.insert(walletEntries).values({
@@ -189,21 +189,21 @@ describe("o extrato só aceita inserção", () => {
   })
 })
 
-describe("invariante: soma do extrato = saldo", () => {
-  it("vale depois de depósitos e liquidações simultâneos", async () => {
+describe("invariant: ledger sum = balance", () => {
+  it("holds after simultaneous deposits and settlements", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const people = await Promise.all(
       [1, 2, 3].map(() => createUser({ role: "bidder" })),
     )
     for (const person of people) await deposit(person.id, 100_000)
 
-    // três lotes, cada um com um líder diferente
+    // three lots, each with a different leader
     const lots = await Promise.all(people.map(() => createLot(auctioneer.id)))
     await Promise.all(
       people.map((person, i) => bid(lots[i].id, person.id, 10_000 + i * 500)),
     )
 
-    // depósitos e liquidações ao mesmo tempo, sobre os mesmos usuários
+    // deposits and settlements at the same time, on the same users
     await Promise.all([
       ...people.flatMap((person) =>
         [1, 2, 3, 4, 5].map((n) => deposit(person.id, n * 100)),
@@ -222,7 +222,7 @@ describe("invariante: soma do extrato = saldo", () => {
     expect(sum).toBe(total)
   })
 
-  it("a última linha de cada usuário tem o saldo atual", async () => {
+  it("each user's last row has the current balance", async () => {
     const user = await createUser()
     await Promise.all([1, 2, 3, 4].map((n) => deposit(user.id, n * 1_000)))
     const [last] = await db
@@ -235,7 +235,7 @@ describe("invariante: soma do extrato = saldo", () => {
     expect(row.balanceCents).toBe(10_000)
   })
 
-  it("detecta um saldo mexido direto no banco", async () => {
+  it("detects a balance changed directly in the database", async () => {
     const user = await createUser()
     await deposit(user.id, 5_000)
     expect(await verifyLedger()).toEqual([])
@@ -253,7 +253,7 @@ describe("invariante: soma do extrato = saldo", () => {
     })
   })
 
-  it("usuário sem movimento e sem saldo está em ordem", async () => {
+  it("a user with no activity and no balance is fine", async () => {
     await createUser()
     expect(await verifyLedger()).toEqual([])
   })

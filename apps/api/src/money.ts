@@ -1,6 +1,6 @@
-const brl = new Intl.NumberFormat("pt-BR", {
+const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
-  currency: "BRL",
+  currency: "USD",
 })
 
-export const formatCents = (cents: number) => brl.format(cents / 100)
+export const formatCents = (cents: number) => usd.format(cents / 100)

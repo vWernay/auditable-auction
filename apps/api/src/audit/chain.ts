@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-// v1: o fim do lote, o cancelamento e a liquidação ficam fora da cadeia.
-// v2: a cadeia também cobre esses três. Lotes antigos continuam na v1.
+// v1: the lot's end time, cancellation and settlement are outside the chain.
+// v2: the chain also covers those three. Old lots stay on v1.
 export const CURRENT_CHAIN_VERSION = 2
 
 export type LotRules = {
@@ -13,7 +13,7 @@ export type LotRules = {
   chainVersion: number
 }
 
-// O que a ponta da cadeia amarra além dos lances (só vale na v2)
+// What the head of the chain binds besides the bids (v2 only)
 export type LotHead = {
   id: string
   chainVersion: number
@@ -35,7 +35,7 @@ export type BidData = {
   bidderId: string
   amountCents: number
   createdAt: Date
-  // fim do lote depois deste lance; só existe na v2
+  // the lot's end time after this bid; v2 only
   endsAtAfter?: Date | null
 }
 
@@ -70,17 +70,17 @@ function sameMac(a: string, b: string) {
 }
 
 /**
- * Cadeia de HMAC-SHA256 dos lances de um lote.
+ * HMAC-SHA256 chain of a lot's bids.
  *
- * Toda a entrada do HMAC é um array serializado com JSON.stringify, sendo que
- * a ordem é fixa e cada campo é delimitado, então valores diferentes não colidem.
- * Dinheiro -> string e datas -> ISO UTC.
+ * The whole HMAC input is an array serialized with JSON.stringify: the order
+ * is fixed and each field is delimited, so different values do not collide.
+ * Money -> string and dates -> ISO UTC.
  */
 export function createChain(secret: string) {
   const mac = (parts: (string | number | null)[]) =>
     createHmac("sha256", secret).update(JSON.stringify(parts)).digest("hex")
 
-  /** Elo inicial, no qual amarra as regras do lote, sem ser gravado no banco. */
+  /** Initial link: binds the lot rules and is not stored in the database. */
   function genesis(lot: LotRules) {
     const rules = [
       "genesis",
@@ -107,12 +107,12 @@ export function createChain(secret: string) {
       bid.createdAt.toISOString(),
     ]
     if (lot.chainVersion < 2) return mac([...fields, previousMac])
-    // sem o fim gravado o valor fica vazio e nunca bate com um MAC válido
+    // without a stored end time the value is empty and never matches a valid MAC
     const endsAtAfter = bid.endsAtAfter?.toISOString() ?? ""
     return mac([...fields, endsAtAfter, previousMac])
   }
 
-  /** Ponta da cadeia: amarra a contagem de lances ao último elo e, na v2, o estado do lote. */
+  /** Head of the chain: binds the bid count to the last link and, on v2, the lot state. */
   function headMac(lot: LotHead, bidCount: number, lastMac: string) {
     const fields = ["head", lot.id, bidCount, lastMac]
     if (lot.chainVersion < 2) return mac(fields)
@@ -124,7 +124,7 @@ export function createChain(secret: string) {
     ])
   }
 
-  /** `head_mac` de um lote recém-criado, no qual ainda não há lances. */
+  /** `head_mac` of a newly created lot, which has no bids yet. */
   function initialHeadMac(lot: LotRules) {
     return headMac(
       {
@@ -139,12 +139,12 @@ export function createChain(secret: string) {
     )
   }
 
-  /** Pseudônimo do licitante, diferente em cada lote. */
+  /** Bidder pseudonym, different for each lot. */
   function pseudonym(lotId: string, userId: string) {
     return mac(["pseudonym", lotId, userId]).slice(0, PSEUDONYM_LENGTH)
   }
 
-  /** Impressão digital pública da cadeia, repetida no comprovante. */
+  /** Public fingerprint of the chain, repeated on the receipt. */
   function fingerprint(head: string) {
     return head.slice(0, FINGERPRINT_LENGTH)
   }
@@ -159,7 +159,7 @@ export function createChain(secret: string) {
         bid.seq === index + 1 &&
         (lot.chainVersion < 2 || bid.endsAtAfter != null) &&
         sameMac(bid.mac, bidMac(lot, bid, previousMac))
-      // Segue pelo MAC gravado, então um lance adulterado não invalida os seguintes.
+      // Continues from the stored MAC, so a tampered bid does not invalidate the later ones.
       previousMac = bid.mac
       return { seq: bid.seq, valid }
     })
@@ -196,7 +196,7 @@ export function createChain(secret: string) {
     }
   }
 
-  // O comprovante vale se a cadeia está íntegra e ele bate com o último lance.
+  // The receipt is valid if the chain is intact and it matches the last bid.
   function verifyReceipt(
     lot: LotState,
     storedBids: ChainBid[],

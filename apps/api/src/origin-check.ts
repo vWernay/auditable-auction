@@ -3,8 +3,8 @@ import { AppError } from "./errors.js"
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
-// Reforço ao SameSite=Lax: um POST vindo de outro site é recusado.
-// Sem o header Origin (curl, outros clientes que não são navegador), a requisição passa
+// Extra layer on top of SameSite=Lax: a POST coming from another site is refused.
+// Without an Origin header (curl, other non-browser clients), the request goes through
 export async function checkOrigin(request: FastifyRequest) {
   if (SAFE_METHODS.has(request.method)) return
   const origin = request.headers.origin
@@ -14,13 +14,13 @@ export async function checkOrigin(request: FastifyRequest) {
   try {
     sameSite = new URL(origin).host === request.headers.host
   } catch {
-    // Origin inválido ou "null"
+    // invalid or "null" Origin
   }
   if (!sameSite) {
     throw new AppError(
       403,
       "FORBIDDEN_ORIGIN",
-      "Requisição de origem não permitida.",
+      "Request from a disallowed origin.",
     )
   }
 }

@@ -47,8 +47,8 @@ async function loadAudit(lotId: string) {
   return chain.verify(lot, rows)
 }
 
-describe("regras de valor", () => {
-  it("aceita o primeiro lance igual ao lance inicial", async () => {
+describe("amount rules", () => {
+  it("accepts a first bid equal to the starting bid", async () => {
     const lot = await createLot(auctioneer.id)
     const result = await bid(lot.id, ana, 10_000)
 
@@ -61,7 +61,7 @@ describe("regras de valor", () => {
     expect(saved.bidCount).toBe(1)
   })
 
-  it("recusa o primeiro lance abaixo do inicial", async () => {
+  it("rejects a first bid below the starting bid", async () => {
     const lot = await createLot(auctioneer.id)
     await expect(bid(lot.id, ana, 9_999)).rejects.toMatchObject({
       code: "BID_BELOW_MINIMUM",
@@ -69,7 +69,7 @@ describe("regras de valor", () => {
     })
   })
 
-  it("exige o incremento mínimo nos lances seguintes", async () => {
+  it("requires the minimum increment on later bids", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000)
 
@@ -80,21 +80,21 @@ describe("regras de valor", () => {
     expect((await bid(lot.id, bruno, 10_500)).bid.seq).toBe(2)
   })
 
-  it("recusa que o líder cubra o próprio lance", async () => {
+  it("does not let the leader outbid themselves", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000)
     await expectRejected(bid(lot.id, ana, 20_000), "ALREADY_WINNING")
   })
 
-  it("não grava nada quando o lance é recusado", async () => {
+  it("stores nothing when the bid is rejected", async () => {
     const lot = await createLot(auctioneer.id)
     await expectRejected(bid(lot.id, ana, 1), "BID_BELOW_MINIMUM")
     expect(await db.select().from(bids)).toHaveLength(0)
   })
 })
 
-describe("janela do lote", () => {
-  it("recusa lance antes do início", async () => {
+describe("lot window", () => {
+  it("rejects a bid before the start", async () => {
     const lot = await createLot(auctioneer.id)
     await expect(bid(lot.id, ana, 10_000, inLot(-1))).rejects.toMatchObject({
       code: "LOT_NOT_STARTED",
@@ -102,7 +102,7 @@ describe("janela do lote", () => {
     })
   })
 
-  it("aceita no instante de início e recusa no instante de fim", async () => {
+  it("accepts at the start instant and rejects at the end instant", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000, inLot(0))
     await expectRejected(
@@ -111,12 +111,12 @@ describe("janela do lote", () => {
     )
   })
 
-  it("recusa lance em lote cancelado", async () => {
+  it("rejects a bid on a cancelled lot", async () => {
     const lot = await createLot(auctioneer.id, { cancelledAt: T0 })
     await expectRejected(bid(lot.id, ana, 10_000), "LOT_CANCELLED")
   })
 
-  it("responde 404 para lote inexistente", async () => {
+  it("answers 404 for a lot that does not exist", async () => {
     await expectRejected(
       bid("00000000-0000-4000-8000-000000000000", ana, 10_000),
       "NOT_FOUND",
@@ -125,7 +125,7 @@ describe("janela do lote", () => {
 })
 
 describe("anti-sniping", () => {
-  it("estende o fim para 2 minutos depois do lance nos últimos 2 minutos", async () => {
+  it("extends the end to 2 minutes after a bid placed in the last 2 minutes", async () => {
     const lot = await createLot(auctioneer.id)
     const now = addMs(T0, minutes(59) + 30_000)
     const result = await bid(lot.id, ana, 10_000, () => now)
@@ -138,7 +138,7 @@ describe("anti-sniping", () => {
     expect(saved.originalEndsAt).toEqual(lot.originalEndsAt)
   })
 
-  it("não mexe no fim quando ainda falta mais de 2 minutos", async () => {
+  it("leaves the end alone when more than 2 minutes remain", async () => {
     const lot = await createLot(auctioneer.id)
     const result = await bid(lot.id, ana, 10_000, inLot(minutes(57)))
 
@@ -146,17 +146,17 @@ describe("anti-sniping", () => {
     expect(result.lot.endsAt).toEqual(lot.endsAt)
   })
 
-  it("aceita lance na prorrogação e estende de novo", async () => {
+  it("accepts a bid during the extension and extends again", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000, inLot(minutes(59)))
-    // o fim agora é T0 + 61min
+    // the end is now T0 + 61min
     const result = await bid(lot.id, bruno, 10_500, inLot(minutes(60) + 30_000))
     expect(result.lot.endsAt).toEqual(addMs(T0, minutes(62) + 30_000))
   })
 })
 
-describe("saldo comprometido", () => {
-  it("recusa lance maior que o saldo disponível", async () => {
+describe("committed balance", () => {
+  it("rejects a bid above the available balance", async () => {
     const poor = await createUser({ balanceCents: 5_000 })
     const lot = await createLot(auctioneer.id)
     await expect(bid(lot.id, poor, 10_000)).rejects.toMatchObject({
@@ -165,7 +165,7 @@ describe("saldo comprometido", () => {
     })
   })
 
-  it("compromete o valor enquanto lidera e libera quando é superado", async () => {
+  it("commits the amount while leading and releases it when outbid", async () => {
     const user = await createUser({ balanceCents: 15_000 })
     const lotA = await createLot(auctioneer.id)
     const lotB = await createLot(auctioneer.id, { startingBidCents: 6_000 })
@@ -180,7 +180,7 @@ describe("saldo comprometido", () => {
     expect((await bid(lotB.id, user, 6_000)).bid.seq).toBe(1)
   })
 
-  it("não debita o saldo no lance", async () => {
+  it("does not debit the balance on a bid", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000)
     const [saved] = await db.select().from(users).where(eq(users.id, ana.id))
@@ -188,10 +188,10 @@ describe("saldo comprometido", () => {
   })
 })
 
-describe("concorrência", () => {
-  it("o mesmo licitante em vários lotes só consegue comprometer o que tem", async () => {
+describe("concurrency", () => {
+  it("the same bidder across many lots can only commit what they have", async () => {
     const user = await createUser({ balanceCents: 15_000 })
-    // vários lotes para as transações se sobreporem de verdade
+    // many lots so the transactions really overlap
     const manyLots = await Promise.all(
       Array.from({ length: 8 }, () => createLot(auctioneer.id)),
     )
@@ -208,7 +208,7 @@ describe("concorrência", () => {
     }
   })
 
-  it("dois lances iguais no mesmo lote: um entra e o outro é recusado", async () => {
+  it("two equal bids on the same lot: one goes in and the other is rejected", async () => {
     const lot = await createLot(auctioneer.id)
 
     const results = await Promise.allSettled([
@@ -222,7 +222,7 @@ describe("concorrência", () => {
     expect((await loadAudit(lot.id)).verdict).toBe("intact")
   })
 
-  it("vários lances simultâneos mantêm seq contínuo e cadeia íntegra", async () => {
+  it("many simultaneous bids keep seq continuous and the chain intact", async () => {
     const lot = await createLot(auctioneer.id, { startingBidCents: 1_000 })
     const others = await Promise.all(
       Array.from({ length: 6 }, () => createUser({ balanceCents: 1_000_000 })),
@@ -243,8 +243,8 @@ describe("concorrência", () => {
   })
 })
 
-describe("cadeia gravada", () => {
-  it("fica íntegra depois de vários lances", async () => {
+describe("stored chain", () => {
+  it("stays intact after several bids", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000, inLot(minutes(1)))
     await bid(lot.id, bruno, 10_500, inLot(minutes(2)))
@@ -255,7 +255,7 @@ describe("cadeia gravada", () => {
     expect(audit.bids).toHaveLength(3)
   })
 
-  it("acusa adulteração feita direto no banco", async () => {
+  it("flags tampering done directly in the database", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana, 10_000, inLot(minutes(1)))
     await bid(lot.id, bruno, 10_500, inLot(minutes(2)))

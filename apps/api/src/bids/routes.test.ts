@@ -19,7 +19,7 @@ beforeAll(() => app.ready())
 afterAll(() => app.close())
 beforeEach(resetDb)
 
-// Lote ao vivo no relógio real, já que a rota usa a hora do servidor.
+// Live lot on the real clock, since the route uses the server time.
 async function liveLot() {
   const auctioneer = await createUser({ role: "auctioneer" })
   const now = new Date()
@@ -30,7 +30,7 @@ async function liveLot() {
 }
 
 describe("POST /api/lots/:id/bids", () => {
-  it("exige login", async () => {
+  it("requires login", async () => {
     const lot = await liveLot()
     const response = await app.inject({
       method: "POST",
@@ -40,7 +40,7 @@ describe("POST /api/lots/:id/bids", () => {
     expect(response.statusCode).toBe(401)
   })
 
-  it("não deixa o leiloeiro dar lance", async () => {
+  it("does not let the auctioneer place a bid", async () => {
     const lot = await liveLot()
     const { cookies } = await signUp("auctioneer")
     const response = await app.inject({
@@ -53,7 +53,7 @@ describe("POST /api/lots/:id/bids", () => {
     expect(response.json().error.code).toBe("FORBIDDEN")
   })
 
-  it("aceita o lance do licitante", async () => {
+  it("accepts the bidder's bid", async () => {
     const lot = await liveLot()
     const { id, cookies } = await signUp("bidder")
     await db.update(users).set({ balanceCents: 50_000 }).where(eq(users.id, id))
@@ -69,7 +69,7 @@ describe("POST /api/lots/:id/bids", () => {
     expect(response.json().lot.minNextBidCents).toBe(10_500)
   })
 
-  it("devolve o motivo da recusa no formato padrão", async () => {
+  it("returns the reason for the refusal in the standard format", async () => {
     const lot = await liveLot()
     const { cookies } = await signUp("bidder")
     const response = await app.inject({
@@ -85,7 +85,7 @@ describe("POST /api/lots/:id/bids", () => {
     })
   })
 
-  it("valida o corpo da requisição", async () => {
+  it("validates the request body", async () => {
     const lot = await liveLot()
     const { cookies } = await signUp("bidder")
     const response = await app.inject({

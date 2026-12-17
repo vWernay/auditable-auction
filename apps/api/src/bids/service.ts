@@ -16,7 +16,7 @@ import {
 
 type PlaceBidInput = { lotId: string; bidderId: string; amountCents: number }
 
-// O relógio é injetável para os testes controlarem o horário.
+// The clock is injectable so tests can control the time.
 export async function placeBid(
   input: PlaceBidInput,
   clock: () => Date = () => new Date(),
@@ -24,15 +24,15 @@ export async function placeBid(
   const { lotId, bidderId, amountCents } = input
 
   const placed = await db.transaction(async (tx) => {
-    // Ordem de locks: lote primeiro, depois o licitante.
+    // Lock order: lot first, then the bidder.
     const [lot] = await tx
       .select()
       .from(lots)
       .where(eq(lots.id, lotId))
       .for("update")
-    if (!lot) throw new AppError(404, "NOT_FOUND", "Lote não encontrado.")
+    if (!lot) throw new AppError(404, "NOT_FOUND", "Lot not found.")
 
-    // O horário é lido depois do lock, para o lance usar a hora em que foi aceito.
+    // The time is read after the lock, so the bid uses the moment it was accepted.
     const now = clock()
     assertBiddable(lot, bidderId, now)
     assertAboveMinimum(lot, amountCents)
@@ -42,10 +42,9 @@ export async function placeBid(
       .from(users)
       .where(eq(users.id, bidderId))
       .for("update")
-    if (!bidder)
-      throw new AppError(401, "UNAUTHENTICATED", "Usuário não encontrado.")
+    if (!bidder) throw new AppError(401, "UNAUTHENTICATED", "User not found.")
 
-    // Calculado depois do lock do usuário, para enxergar lances concorrentes.
+    // Computed after the user lock, to see concurrent bids.
     assertFunds(
       amountCents,
       bidder.balanceCents,
@@ -58,7 +57,7 @@ export async function placeBid(
       bidderId,
       amountCents,
       createdAt: now,
-      // na v2 cada lance registra o fim que resultou dele (a prorrogação vira fato assinado)
+      // on v2 each bid records the end time it produced (the extension becomes a signed fact)
       endsAtAfter: lot.chainVersion >= 2 ? endsAt : null,
     }
     const mac = chain.bidMac(lot, data, await lastMac(tx, lot))
@@ -90,7 +89,7 @@ export async function placeBid(
     }
   })
 
-  // Só depois do commit, ninguém recebe um lance que acabou desfeito
+  // Only after the commit, so nobody receives a bid that ended up rolled back
   lotEvents.publish(lotId, {
     type: "bid",
     data: {

@@ -13,7 +13,7 @@ export function ColorSchemeToggle() {
     <ActionIcon
       variant="default"
       size="lg"
-      aria-label="Alternar tema"
+      aria-label="Toggle theme"
       onClick={() => setColorScheme(scheme === "dark" ? "light" : "dark")}
     >
       {scheme === "dark" ? <IconSun size={18} /> : <IconMoon size={18} />}

@@ -23,7 +23,7 @@ const auditSchema = z.object({
       "ENDS_AT_MISMATCH",
     ]),
   ),
-  // 1 = cadeia antiga, que não cobre o fim do lote, o cancelamento nem a liquidação
+  // 1 = old chain, which does not cover the lot's end time, cancellation or settlement
   chainVersion: z.number(),
   originalEndsAt: z.string(),
   endsAt: z.string(),
@@ -34,13 +34,13 @@ const auditSchema = z.object({
       amountCents: z.number(),
       createdAt: z.string(),
       valid: z.boolean(),
-      // novo fim do lote, quando este lance prorrogou (só na v2)
+      // new end time of the lot, when this bid extended it (v2 only)
       extendedEndsAt: z.string().nullable(),
     }),
   ),
 })
 
-// Público: mostra o histórico completo e se ele foi adulterado
+// Public: shows the full history and whether it was tampered with
 export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/:id/audit",
@@ -55,7 +55,7 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
         .select()
         .from(lots)
         .where(eq(lots.id, request.params.id))
-      if (!lot) throw new AppError(404, "NOT_FOUND", "Lote não encontrado.")
+      if (!lot) throw new AppError(404, "NOT_FOUND", "Lot not found.")
 
       const rows = await db
         .select()
@@ -65,7 +65,7 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
       const audit = chain.verify(lot, rows)
       const validBySeq = new Map(audit.bids.map((b) => [b.seq, b.valid]))
 
-      // Cada lance guarda o fim resultante, então dá para ver qual prorrogou
+      // Each bid stores the resulting end time, so we can tell which one extended
       let previousEnd = lot.originalEndsAt
       const extensions = new Map<number, string>()
       for (const bid of rows) {

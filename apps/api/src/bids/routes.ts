@@ -21,7 +21,7 @@ const placedBidSchema = z.object({
 })
 
 export const bidRoutes: FastifyPluginAsyncZod = async (app) => {
-  // Por usuário: roda depois do login, então request.user já existe
+  // Per user: runs after login, so request.user already exists
   const bidLimit = limitBy(app, {
     name: "bid-user",
     max: 30,

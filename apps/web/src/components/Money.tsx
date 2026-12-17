@@ -3,7 +3,7 @@ import { formatCents } from "../lib/format"
 
 type Props = TextProps & { cents: number }
 
-// Algarismos de largura fixa: os valores não "pulam" quando o lance muda.
+// Fixed-width digits so values do not jump when the bid changes.
 export function Money({ cents, ...props }: Props) {
   return (
     <Text

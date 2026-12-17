@@ -11,7 +11,7 @@ type Bid = {
   createdAt: string
 }
 
-export const bidderLabel = (pseudonym: string) => `Licitante #${pseudonym}`
+export const bidderLabel = (pseudonym: string) => `Bidder #${pseudonym}`
 
 export function BidHistory({
   bids,
@@ -25,8 +25,8 @@ export function BidHistory({
       <Paper>
         <EmptyState
           icon={IconGavel}
-          title="Nenhum lance ainda"
-          description="O primeiro lance precisa ser pelo menos o valor inicial."
+          title="No bids yet"
+          description="The first bid must be at least the starting bid."
         />
       </Paper>
     )
@@ -40,10 +40,10 @@ export function BidHistory({
         <Table.Thead>
           <Table.Tr>
             <Table.Th w={60}>#</Table.Th>
-            <Table.Th>Licitante</Table.Th>
-            <Table.Th ta="right">Valor</Table.Th>
+            <Table.Th>Bidder</Table.Th>
+            <Table.Th ta="right">Amount</Table.Th>
             <Table.Th ta="right" visibleFrom="xs">
-              Horário
+              Time
             </Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -56,7 +56,7 @@ export function BidHistory({
                   <Text size="sm">{bidderLabel(bid.pseudonym)}</Text>
                   {bid.pseudonym === myPseudonym && (
                     <Badge size="sm" color="blue">
-                      Você
+                      You
                     </Badge>
                   )}
                 </Group>

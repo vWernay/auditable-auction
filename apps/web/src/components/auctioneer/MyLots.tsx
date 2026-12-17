@@ -39,31 +39,31 @@ function Result({ lot }: { lot: Lot }) {
   if (outcome === "sold" && finalAmountCents !== null) {
     return (
       <Text size="sm">
-        Arrematado por <Money cents={finalAmountCents} fw={600} />
+        Sold for <Money cents={finalAmountCents} fw={600} />
       </Text>
     )
   }
   if (outcome === "unsold")
     return (
       <Text size="sm" c="dimmed">
-        Sem lances
+        No bids
       </Text>
     )
   if (outcome === "settling")
     return (
       <Text size="sm" c="dimmed">
-        Apurando…
+        Tallying…
       </Text>
     )
   if (lot.status === "cancelled")
     return (
       <Text size="sm" c="dimmed">
-        Cancelado
+        Cancelled
       </Text>
     )
   return (
     <Text size="sm" c="dimmed">
-      Em andamento
+      In progress
     </Text>
   )
 }
@@ -82,11 +82,11 @@ export function Stats({
 }) {
   const items = [
     {
-      label: "Total recebido",
+      label: "Total received",
       value: <Money cents={totalReceivedCents} fz={26} fw={700} />,
     },
     {
-      label: "Lotes em andamento",
+      label: "Lots in progress",
       value: (
         <Text fz={26} fw={700}>
           {open}
@@ -94,7 +94,7 @@ export function Stats({
       ),
     },
     {
-      label: "Lotes arrematados",
+      label: "Lots sold",
       value: (
         <Text fz={26} fw={700}>
           {sold}
@@ -121,7 +121,7 @@ export function MyLots() {
   const [page, setPage] = useState(1)
   const lots = useGetApiAuctioneerLots(
     { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
-    // Mantém a página anterior na tela enquanto a próxima carrega
+    // Keeps the previous page on screen while the next one loads
     { query: { refetchInterval: 15_000, placeholderData: keepPreviousData } },
   )
   const cancel = usePostApiLotsIdCancel()
@@ -130,21 +130,21 @@ export function MyLots() {
   const confirmCancel = () => {
     if (!toCancel) return
     cancel.mutate(
-      // Com lances, o botão do modal é a confirmação que a API exige
+      // With bids, the modal button is the confirmation the API requires
       { id: toCancel.id, data: { confirmBids: toCancel.bidCount > 0 } },
       {
         onSuccess: () => {
           notifications.show({
             color: "green",
-            title: "Lote cancelado",
+            title: "Lot cancelled",
             message: toCancel.title,
           })
         },
         onError: (err) => {
           notifications.show({
             color: "red",
-            title: "Não foi possível cancelar",
-            message: err instanceof ApiError ? err.message : "Tente novamente.",
+            title: "Could not cancel",
+            message: err instanceof ApiError ? err.message : "Try again.",
           })
         },
         onSettled: () => {
@@ -177,8 +177,8 @@ export function MyLots() {
         <Paper>
           <EmptyState
             icon={IconGavel}
-            title="Você ainda não criou lotes"
-            description="Busque uma carta acima para publicar o primeiro."
+            title="You haven't created any lots yet"
+            description="Search for a card above to publish your first one."
           />
         </Paper>
       ) : (
@@ -187,12 +187,12 @@ export function MyLots() {
             <Table verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Lote</Table.Th>
-                  <Table.Th>Situação</Table.Th>
-                  <Table.Th ta="right">Lance</Table.Th>
-                  <Table.Th ta="right">Lances</Table.Th>
-                  <Table.Th>Fim</Table.Th>
-                  <Table.Th>Resultado</Table.Th>
+                  <Table.Th>Lot</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th ta="right">Bid</Table.Th>
+                  <Table.Th ta="right">Bids</Table.Th>
+                  <Table.Th>Ends</Table.Th>
+                  <Table.Th>Result</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -234,12 +234,12 @@ export function MyLots() {
                     <Table.Td>
                       <Group gap="xs" justify="flex-end" wrap="nowrap">
                         <RouterButton
-                          to="/lotes/$id"
+                          to="/lots/$id"
                           params={{ id: lot.id }}
                           variant="default"
                           size="compact-sm"
                         >
-                          Ver
+                          View
                         </RouterButton>
                         {canCancel(lot) && (
                           <Button
@@ -248,7 +248,7 @@ export function MyLots() {
                             size="compact-sm"
                             onClick={() => setToCancel(lot)}
                           >
-                            Cancelar
+                            Cancel
                           </Button>
                         )}
                       </Group>
@@ -270,32 +270,34 @@ export function MyLots() {
       <Modal
         opened={toCancel !== null}
         onClose={() => setToCancel(null)}
-        title="Cancelar lote?"
+        title="Cancel lot?"
         centered
       >
         <Stack>
-          <Text size="sm">{toCancel?.title} sai da vitrine.</Text>
+          <Text size="sm">
+            {toCancel?.title} will be removed from the catalog.
+          </Text>
           {toCancel && toCancel.bidCount > 0 && (
             <Alert
               color="orange"
               icon={<IconAlertTriangle size={18} />}
-              title={`Este lote tem ${toCancel.bidCount} ${toCancel.bidCount === 1 ? "lance" : "lances"}`}
+              title={`This lot has ${toCancel.bidCount} ${toCancel.bidCount === 1 ? "bid" : "bids"}`}
             >
-              O cancelamento não pode ser desfeito. Os lances deixam de valer e
-              o valor reservado de quem lidera é liberado na hora. O histórico
-              continua disponível para auditoria.
+              Cancelling cannot be undone. The bids no longer count and the
+              amount held for the leading bidder is released immediately. The
+              history stays available for audit.
             </Alert>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setToCancel(null)}>
-              Voltar
+              Back
             </Button>
             <Button
               color="red"
               loading={cancel.isPending}
               onClick={confirmCancel}
             >
-              Cancelar lote
+              Cancel lot
             </Button>
           </Group>
         </Stack>

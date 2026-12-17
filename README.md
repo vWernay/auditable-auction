@@ -1,417 +1,363 @@
 # Mesa de Lances
 
 [![CI](https://github.com/vWernay/elite-dev-2026-2/actions/workflows/ci.yml/badge.svg)](https://github.com/vWernay/elite-dev-2026-2/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Casa de leilões online de cartas de Magic: The Gathering, feita para o teste técnico Elite Dev da Verzel.
+A live auction house for Magic: The Gathering cards, where **anyone can check whether a lot's bid history was tampered with**.
 
-O leiloeiro busca cartas na API pública do [Scryfall](https://scryfall.com/docs/api) e monta lotes com elas. Os licitantes depositam um saldo simulado e disputam os lotes com lances ao vivo. Quem vence recebe um comprovante com link para compartilhar. Qualquer pessoa, mesmo sem login, consegue auditar o histórico de lances de um lote e ver se ele foi adulterado.
-- **Deploy:** https://leilao-verzel-418ab1d62f19.herokuapp.com/
-- **Documentação da API (Swagger):** https://leilao-verzel-418ab1d62f19.herokuapp.com/api/docs
+_Mesa de Lances_ is Portuguese for "bidding table". The interface and the API error messages are in Brazilian Portuguese.
 
-## Contas de demonstração
+## What it does
 
-O seed cria estas contas, todas com a senha `senha12345`:
+- **Auctioneers** search cards on the public [Scryfall](https://scryfall.com/docs/api) API and turn them into lots with a starting price, a minimum increment and a schedule.
+- **Bidders** deposit simulated money and compete in real time. A bid placed in the last 2 minutes extends the lot (anti-sniping).
+- **Winners** get a shareable receipt once the lot settles.
+- **Anyone**, without an account, can open a lot's audit page and verify its chain of bids.
 
-| Papel     | E-mail               | Saldo inicial |
-| --------- | -------------------- | ------------- |
-| Leiloeiro | `leiloeiro@demo.com` | R$ 0,00       |
-| Licitante | `ana@demo.com`       | R$ 10.000,00  |
-| Licitante | `bruno@demo.com`     | R$ 10.000,00  |
+No real money is involved.
 
-E estes lotes:
+## Engineering highlights
 
-| Lote              | Situação                                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Black Lotus       | Ao vivo, com 5 lances entre Ana e Bruno. Termina 30 dias depois do seed                                   |
-| Lightning Bolt    | Ao vivo, com 3 lances. Termina 25 minutos depois do seed, para ver a contagem regressiva e o anti-sniping |
-| Birds of Paradise | Ao vivo, sem lances                                                                                       |
-| Counterspell      | Agendado: começa 14 dias depois do seed                                                                   |
-| Serra Angel       | Encerrado e arrematado pela Ana, com comprovante                                                          |
-
-Para ver o tempo real, abra a sala do mesmo lote em dois navegadores (ou uma janela anônima), um logado como Ana e outro como Bruno, e dê lances alternados.
-
-## Funcionalidades
-
-| Tela                                                                                           | Rota                   |
-| ---------------------------------------------------------------------------------------------- | ---------------------- |
-| Vitrine de lotes, separada em ao vivo, agendados e encerrados, com busca por título ou coleção | `/`                    |
-| Sala do lote ao vivo                                                                           | `/lotes/:id`           |
-| Página de auditoria (pública)                                                                  | `/lotes/:id/auditoria` |
-| Painel do leiloeiro, com o extrato das vendas                                                  | `/painel`              |
-| Carteira do licitante, com saldo e extrato                                                     | `/carteira`            |
-| Meus arremates                                                                                 | `/arremates`           |
-| Comprovante de arremate (público)                                                              | `/comprovante/:id`     |
-| Entrar e cadastro                                                                              | `/entrar`, `/cadastro` |
-
-Opcionais:
-
-| Opcional                                    | Situação                                                                                                                   |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Busca e filtro de lotes                     | Feito                                                                                                                      |
-| Cancelamento de lote com estorno automático | Feito                                                                                                                      |
-| Testes automatizados                        | Feito: testes da API com Vitest, contra um Postgres real. O front ainda não tem testes                                     |
-| Dark mode                                   | Feito                                                                                                                      |
-| Docker Compose                              | **Parcial:** o `docker-compose.yml` sobe só o Postgres. API e front rodam fora de contêiner (veja "Como rodar localmente") |
+- **Tamper-evident history:** every bid is linked to the previous one by an HMAC-SHA256 chain whose key never touches the database. [How it works](#tamper-evident-history).
+- **Concurrency-safe bidding:** row locks in a fixed order, so simultaneous bids queue up and nobody can commit more money than they have.
+- **Append-only wallet ledger:** every balance change is a row that a database trigger refuses to update or delete.
+- **Indexed, paginated listings:** trigram search and query plans checked against a generated volume database.
+- **Declared limits:** each guarantee says [what it covers and what it does not](#what-the-audit-covers-and-what-it-does-not).
 
 ## Stack
 
-- **Monorepo:** pnpm workspaces, com `apps/api` e `apps/web`.
+- **Monorepo:** pnpm workspaces, with `apps/api` and `apps/web`.
 - **API:** Node.js, TypeScript, Fastify, Zod (`fastify-type-provider-zod`), Drizzle ORM, PostgreSQL, Swagger.
-- **Web:** React, TypeScript, Vite, TanStack Router, TanStack Query, Mantine. O cliente da API é gerado pelo Orval a partir do OpenAPI.
-- **Tempo real:** Server-Sent Events (SSE).
-- **Testes:** Vitest, rodando contra um Postgres real.
-- **Lint e formatação:** Biome.
+- **Web:** React, TypeScript, Vite, TanStack Router, TanStack Query, Mantine. The API client is generated by Orval from the OpenAPI document.
+- **Real time:** Server-Sent Events (SSE).
+- **Tests:** Vitest, against a real Postgres.
+- **Lint and format:** Biome.
 
-Em produção, a API também serve o build do front. Front e API ficam na mesma origem, então não há CORS, e a sessão é um cookie `httpOnly` com um token opaco; o servidor guarda só o hash dele e o logout o revoga.
+In production the API also serves the web build. Both share one origin, so there is no CORS.
 
-## Como rodar localmente
+## Running locally
 
-### Pré-requisitos
+### Requirements
 
-- Node.js 22 ou mais recente.
-- pnpm 12. Com o Corepack: `corepack enable`.
-- Docker, para o Postgres.
+- Node.js 22 or newer.
+- pnpm 12. With Corepack: `corepack enable`.
+- Docker, for Postgres.
 
-### Passo a passo
+### Steps
 
 ```bash
-# 1. Dependências
+# 1. Dependencies
 pnpm install
 
-# 2. Variáveis de ambiente
+# 2. Environment variables
 cp .env.example .env
-# Preencha AUDIT_SECRET. Dica: para gerar o valor:
+# Fill in AUDIT_SECRET. To generate a value:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
-# 3. Banco de dados
+# 3. Database
 docker compose up -d
 
-# 4. Migrations e dados de demonstração
+# 4. Migrations and demo data
 pnpm --filter api db:migrate
 pnpm --filter api seed
 
-# 5. API (porta 3000) e front (porta 5173), cada um num terminal
+# 5. API (port 3000) and web (port 5173), each in its own terminal
 pnpm dev:api
 pnpm dev:web
 ```
 
-Se a porta 5432 já estiver ocupada por outro Postgres, defina `POSTGRES_PORT` no `.env` (por exemplo, `5433`) e use a mesma porta na `DATABASE_URL`. Para os testes, defina também `TEST_DATABASE_URL` com essa porta.
+Open http://localhost:5173. In development, Vite proxies `/api` to the API. Swagger is at http://localhost:3000/api/docs.
 
-Abra http://localhost:5173. Em desenvolvimento, o Vite encaminha `/api` para a API. O Swagger fica em http://localhost:3000/api/docs.
+Docker Compose currently runs **only Postgres**. The API and the web app run outside containers.
 
-### Variáveis de ambiente
+If port 5432 is taken, set `POSTGRES_PORT` in `.env` (for example `5433`) and use the same port in `DATABASE_URL`. For tests, set `TEST_DATABASE_URL` with that port too.
 
-| Variável                                            | Obrigatória | Descrição                                                                                       |
-| --------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                      | sim         | URL de conexão do Postgres                                                                      |
-| `AUDIT_SECRET`                                      | sim         | Chave da cadeia de HMAC (mínimo de 32 caracteres). Nunca é gravada no banco                     |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | só local    | Usadas pelo Docker Compose                                                                      |
-| `POSTGRES_PORT`                                     | só local    | Porta do Postgres no host. Padrão: `5432`                                                       |
-| `PORT`                                              | não         | Porta da API. Padrão: `3000`                                                                    |
-| `NODE_ENV`                                          | não         | `development`, `production` ou `test`. Em `production`, o cookie de sessão passa a ser `Secure` |
-| `DATABASE_SSL`                                      | não         | `true` ou `false`. Padrão: ligado só em produção                                                |
-| `WEB_DIST_DIR`                                      | não         | Pasta do build do front que a API serve. Definida na imagem Docker                              |
-| `TEST_DATABASE_URL`                                 | não         | Banco dos testes. Padrão: `leilao_test` no Postgres local                                       |
+### Demo accounts
 
-### Outros comandos
+The seed creates these accounts, all with the password `senha12345`:
+
+| Role       | E-mail               | Starting balance |
+| ---------- | -------------------- | ---------------- |
+| Auctioneer | `leiloeiro@demo.com` | R$ 0,00          |
+| Bidder     | `ana@demo.com`       | R$ 10.000,00     |
+| Bidder     | `bruno@demo.com`     | R$ 10.000,00     |
+
+It also creates five lots:
+- **Black Lotus:** live, with 5 bids. Ends 30 days after the seed.
+- **Lightning Bolt:** live, with 3 bids. Ends 25 minutes after the seed, to watch the countdown and anti-sniping.
+- **Birds of Paradise:** live, no bids.
+- **Counterspell:** scheduled, starts 14 days after the seed.
+- **Serra Angel:** ended and won by Ana, with a receipt.
+
+To see real time at work, open the same lot in two browsers (or one private window), log in as Ana in one and Bruno in the other, and bid back and forth.
+
+The seed can be run again at any time. It recreates the three demo accounts and the five lots, which have fixed ids, and leaves other data alone. It also resets the demo balances: if a demo account is leading a lot created outside the seed for more than that, settling it fails on the non-negative balance rule.
+
+## Screens
+
+| Screen                                                | Route                  |
+| ----------------------------------------------------- | ---------------------- |
+| Showcase: live, scheduled and ended lots, with search | `/`                    |
+| Live lot room                                         | `/lotes/:id`           |
+| Audit page (public)                                   | `/lotes/:id/auditoria` |
+| Auctioneer dashboard, with sales statement            | `/painel`              |
+| Bidder wallet, with balance and statement             | `/carteira`            |
+| Won lots                                              | `/arremates`           |
+| Receipt (public)                                      | `/comprovante/:id`     |
+| Log in and sign up                                    | `/entrar`, `/cadastro` |
+
+Light and dark themes are both available. `/estilo` is a style guide that only exists in development.
+
+## Environment variables
+
+| Variable                                            | Required   | Description                                                                                |
+| --------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                      | yes        | Postgres connection URL                                                                    |
+| `AUDIT_SECRET`                                      | yes        | Key of the HMAC chain (at least 32 characters). Never stored in the database               |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | local only | Used by Docker Compose                                                                     |
+| `POSTGRES_PORT`                                     | local only | Postgres port on the host. Default: `5432`                                                 |
+| `PORT`                                              | no         | API port. Default: `3000`                                                                  |
+| `NODE_ENV`                                          | no         | `development`, `production` or `test`. In `production` the session cookie becomes `Secure` |
+| `DATABASE_SSL`                                      | no         | `true` or `false`. Default: on only in production                                          |
+| `WEB_DIST_DIR`                                      | no         | Folder of the web build served by the API. Set in the Docker image                         |
+| `TEST_DATABASE_URL`                                 | no         | Test database. Default: `leilao_test` on the local Postgres                                |
+
+## Other commands
 
 ```bash
-pnpm test                       # testes da API
+pnpm test                       # API tests
 pnpm lint                       # Biome
-pnpm typecheck                  # tsc na API e no front
-pnpm build                      # build da API e do front
-pnpm --filter api seed          # recria os dados de demonstração
-pnpm --filter api ledger:check  # confere se o saldo de cada usuário bate com a soma do extrato
-pnpm --filter api db:bench      # banco com volume (leilao_bench) e o EXPLAIN das listagens; ver docs/adr/0007
+pnpm typecheck                  # tsc on API and web
+pnpm build                      # API and web builds
+pnpm --filter api ledger:check  # checks every balance against its ledger sum
+pnpm --filter api db:bench      # volume database (leilao_bench) and EXPLAIN of the listings
 
-# Depois de mudar uma rota da API, para atualizar o cliente do front:
+# After changing an API route, update the web client:
 pnpm --filter api openapi:export
 pnpm --filter web api:generate
 ```
 
-O `pnpm install` também instala um hook de pre-commit (`simple-git-hooks` com `lint-staged`). Ele roda o Biome nos arquivos do commit e recusa o commit se algo estiver fora do padrão; `pnpm lint:fix` corrige. O hook cobre só lint e formatação: typecheck e testes continuam manuais (`pnpm -r typecheck`, `pnpm test`).
+Tests need the Docker Compose Postgres running. The `leilao_test` database is created and migrated on the first run. The web app has no tests yet.
 
-Os testes precisam do Postgres do Docker Compose rodando. O banco `leilao_test` é criado e migrado automaticamente na primeira execução.
+`pnpm install` also installs a pre-commit hook (`simple-git-hooks` with `lint-staged`) that runs Biome on the staged files. It covers lint and format only; typecheck and tests run in CI.
 
-O seed pode ser rodado de novo quantas vezes quiser. Ele recria as três contas demo e os cinco lotes, que têm ids fixos, e não mexe em outros dados.
+## Deploying
 
-## Deploy
+There is no public instance at the moment. The repository ships what is needed for a container deploy:
+- **Image:** the `Dockerfile` builds one image with the API and the web build.
+- **Heroku:** `heroku.yml` uses the `container` stack and runs migrations in the release phase.
+- **Process:** it must stay always on, because of the SSE stream and the settlement worker.
 
-O app roda no Heroku com a stack `container`:
-- **Imagem:** o `Dockerfile` gera uma imagem com a API e o build do front.
-- **Migrations:** o `heroku.yml` roda as migrations na fase de release.
-- **Dyno:** um dyno Basic, que não hiberna. O stream SSE e o worker de liquidação precisam do processo sempre ativo.
-- **Banco:** Heroku Postgres.
+In production the seed refuses to run without `SEED_ALLOW_PRODUCTION=1`, since the demo accounts have a known password.
 
-```bash
-git push heroku main                                 # publicar
-heroku run "SEED_ALLOW_PRODUCTION=1 node dist/seed.js" -a leilao-verzel   # dados de demonstração
-```
+## How it works
 
-Em produção o seed recusa rodar sem `SEED_ALLOW_PRODUCTION=1`, porque as contas de demonstração têm senha conhecida.
+### Bidding rules
 
-## Como funciona
+A bid is accepted only if all of these hold:
+1. The user is a bidder. Auctioneers cannot bid.
+2. The lot is live: started and not yet ended.
+3. The bidder is not already leading.
+4. The first bid is at least the starting price; later ones are at least the current bid plus the minimum increment.
+5. The amount fits in the available balance.
 
-### Regras de lance
+Each refusal has its own error code (`BID_BELOW_MINIMUM`, `INSUFFICIENT_FUNDS`, `ALREADY_WINNING`, `LOT_NOT_STARTED`, `LOT_ENDED`, `LOT_CANCELLED`), and the web app shows the reason.
 
-Um lance só é aceito se todas estas condições forem verdadeiras:
-1. Quem dá o lance é licitante. Leiloeiros não dão lance.
-2. O lote está ao vivo: começou e ainda não terminou.
-3. O licitante não é quem já lidera o lote.
-4. O valor é suficiente:
-   - o primeiro lance precisa ser maior ou igual ao lance inicial;
-   - os seguintes precisam ser maiores ou iguais ao lance atual mais o incremento mínimo.
-5. O valor cabe no saldo disponível.
+A bid accepted in the last 2 minutes moves the end of the lot to **2 minutes after that bid**.
 
-Cada recusa tem um código próprio, e o front mostra uma mensagem com o motivo:
+### Committed balance
 
-| Código               | Mensagem                              |
-| -------------------- | ------------------------------------- |
-| `BID_BELOW_MINIMUM`  | O lance mínimo agora é R$ X.          |
-| `INSUFFICIENT_FUNDS` | Saldo insuficiente. Disponível: R$ X. |
-| `ALREADY_WINNING`    | Você já está ganhando este lote.      |
-| `LOT_NOT_STARTED`    | Este lote ainda não começou.          |
-| `LOT_ENDED`          | Este lote já foi encerrado.           |
-| `LOT_CANCELLED`      | Este lote foi cancelado.              |
+The committed balance is not stored. It is the sum of the current bids on lots the bidder leads that are neither settled nor cancelled.
+- When someone is outbid, the lot's leader changes and the amount is available again in the same transaction. No money moves.
+- Cancelling a lot releases the reserved amount immediately. That is the whole refund.
 
-### Saldo comprometido
+An auctioneer can cancel a live lot with bids up to the last second. The history stays on the audit page.
 
-O saldo comprometido não é guardado numa coluna. Ele é a soma dos lances atuais dos lotes que o licitante lidera e que ainda não foram liquidados nem cancelados.
-- Quando alguém supera o lance, o líder do lote muda e o valor volta ao disponível de quem foi superado na mesma transação. Nenhum saldo precisa ser movimentado.
-- O mesmo vale para o cancelamento: cancelar o lote libera o valor reservado na hora. É assim que funciona o estorno automático.
+### Concurrency
 
-### Extrato da carteira
+A bid runs in a transaction with `SELECT ... FOR UPDATE`: the lot is locked first, then the bidder. Time and committed balance are read after the locks, so:
+- two simultaneous bids on a lot run one after the other;
+- a bidder bidding on two lots at once cannot commit more than they have.
 
-Cada mudança de saldo (depósito, arremate, venda) grava uma linha em `wallet_entries`, na mesma transação que altera o saldo. A tabela é só de inserção (um trigger recusa `UPDATE` e `DELETE`), e a soma das linhas de um usuário tem que ser igual ao saldo dele. `pnpm --filter api ledger:check` confere isso para todos os usuários.
-- **O que cobre:** o histórico de movimentos e a conferência de que o saldo bate com ele.
-- **O que não cobre:** o banco não impede que alguém mude `users.balance_cents` direto (a conferência só detecta), e as linhas do extrato não são assinadas como a cadeia de lances. Saldos que já existiam antes do extrato aparecem como "Saldo inicial". Detalhes no [ADR 0009](docs/adr/0009-extrato-da-carteira.md).
+The database adds three safety nets: `CHECK (balance_cents >= 0)`, `UNIQUE (lot_id, seq)` on bids and `UNIQUE (lot_id)` on receipts, which prevents settling a lot twice.
 
-### Concorrência
+### Settlement
 
-O lance roda numa transação com `SELECT ... FOR UPDATE`: primeiro trava o lote, depois o licitante. O horário e o saldo comprometido são lidos depois dos locks. Assim:
-- dois lances simultâneos no mesmo lote acontecem em fila;
-- um licitante dando lances em dois lotes ao mesmo tempo não consegue comprometer mais do que tem.
+A worker inside the API process runs every 2 seconds and looks for lots that have ended.
+- **With bids:** it verifies the chain, debits the winner, credits the auctioneer and issues the receipt.
+- **Without bids:** the lot closes with no winner.
 
-O banco ainda tem três redes de segurança:
-- `CHECK (balance_cents >= 0)`;
-- `UNIQUE (lot_id, seq)` nos lances;
-- `UNIQUE (lot_id)` nos comprovantes, que impede liquidar o mesmo lote duas vezes.
+A lot shows as ended the moment its time is up; the receipt and balances follow up to about 2 seconds later.
 
-### Prorrogação (anti-sniping)
+### Wallet ledger
 
-Um lance aceito nos últimos 2 minutos muda o fim do lote para **2 minutos depois do lance**. A sala mostra que o lote foi prorrogado.
+Each balance change (deposit, win, sale) writes a row in `wallet_entries`, in the same transaction that changes the balance. A trigger refuses `UPDATE` and `DELETE`, and `ledger:check` verifies that each user's rows add up to their balance.
+- **Covers:** the history of movements and the check that the balance matches it.
+- **Does not cover:** nothing stops a direct change to `users.balance_cents` (the check only detects it), and ledger rows are not signed like the bid chain.
 
-### Liquidação
+### Real time
 
-Um worker roda a cada 2 segundos dentro do próprio processo da API e procura lotes que já terminaram e ainda não foram liquidados.
-- **Lote com lances:** o worker verifica a cadeia de lances, debita o valor do vencedor, credita o leiloeiro e gera o comprovante.
-- **Lote sem lances:** fecha sem vencedor.
+The lot room subscribes to an SSE stream at `/api/lots/:id/events`, with `bid`, `settled` and `cancelled` events. Bids themselves are sent with a regular `POST`.
+- Events are applied to the TanStack Query cache, without reloading the page.
+- A heartbeat every 20 s keeps proxies from closing the connection.
+- The room refetches the lot on reconnect, and every 20 s in case the connection drops silently.
 
-### Gestão da API externa
+SSE events are distributed in memory and the worker runs in-process, so the app is built for **a single instance**. Scaling out would need a shared event channel, such as Postgres `LISTEN/NOTIFY`.
 
-O Scryfall só é chamado em dois momentos: na busca de cartas do painel do leiloeiro e na criação de um lote.
-- **Cópia do item:** ao criar o lote, a API grava uma cópia da carta no banco (título, imagem e atributos). Vitrine, sala, auditoria e comprovante leem só do banco e continuam funcionando com o Scryfall fora do ar.
-- **Cliente do Scryfall:**
-  - timeout de 5 s;
-  - um intervalo mínimo entre chamadas, para respeitar o limite de requisições;
-  - cache em memória de 10 minutos;
-  - se a chamada falhar, devolve o cache vencido quando houver.
-- **Sem cache:** a busca responde `EXTERNAL_API_UNAVAILABLE`, e o painel mostra "A busca de cartas está indisponível no momento" com um botão para tentar de novo.
+### External API
 
-### Tempo real
+Scryfall is only called when the auctioneer searches for cards and creates a lot.
+- **Snapshot:** creating a lot stores a copy of the card (title, image URL, attributes). Every other screen reads from the database and keeps working when Scryfall is down. Images are loaded from Scryfall's CDN.
+- **Client:** 5 s timeout, minimum interval between calls, 10-minute in-memory cache, and stale cache as a fallback on failure.
+- **No cache:** the search answers `EXTERNAL_API_UNAVAILABLE` and the dashboard offers a retry.
 
-A sala do lote assina um stream SSE em `/api/lots/:id/events`, com os eventos `bid`, `settled` e `cancelled`. O lance em si vai por um `POST` normal.
-- **Atualização da tela:** o front aplica cada evento direto no cache do TanStack Query, sem recarregar a página.
-- **Heartbeat:** a cada 20 s, para o proxy não fechar a conexão.
-- **Reconexão:** a cada reconexão, o front busca o lote de novo para recuperar o que perdeu.
+## Tamper-evident history
 
-### Histórico à prova de adulteração
-
-Os lances de cada lote formam uma **cadeia de HMAC-SHA256**. A chave (`AUDIT_SECRET`) fica numa variável de ambiente do servidor e nunca vai para o banco. Quem tem acesso ao banco consegue mudar os dados, mas não consegue gerar MACs válidos.
+The bids of each lot form an **HMAC-SHA256 chain**. The key (`AUDIT_SECRET`) lives in a server environment variable and is never written to the database. Someone with database access can change the data, but cannot produce valid MACs.
 
 ```
-genesis  = HMAC(K, ["genesis", lot_id, lance_inicial, incremento, inicio, fim_original])
-mac_n    = HMAC(K, ["bid", lot_id, seq, licitante, valor, data, fim_depois_do_lance, mac_(n-1) ou genesis])
-head_mac = HMAC(K, ["head", lot_id, quantidade_de_lances, ultimo_mac, fim_atual, cancelado_em, liquidado_em])
+genesis  = HMAC(K, ["genesis", lot_id, starting_price, increment, starts_at, original_end])
+mac_n    = HMAC(K, ["bid", lot_id, seq, bidder, amount, created_at, end_after_bid, mac_(n-1) or genesis])
+head_mac = HMAC(K, ["head", lot_id, bid_count, last_mac, ends_at, cancelled_at, settled_at])
 ```
 
-- **`genesis`** é o elo inicial. Não é gravado: é recalculado sempre que preciso. Por incluir as regras do lote, mudar o lance inicial, o incremento ou o fim original depois dos lances também quebra a cadeia.
-- **`mac_n`** é gravado em cada lance e encadeia o lance no anterior. Cada lance também grava (`bids.ends_at_after`) o horário de fim que resultou dele, então cada prorrogação do anti-sniping é um fato assinado.
-- **`head_mac`** é gravado no lote e marca a ponta da cadeia. Sem ele, apagar o último lance passaria despercebido, porque nada depois dele quebraria. Ele também amarra o estado do lote (`ends_at`, `cancelled_at`, `settled_at`): o cancelamento e a liquidação recalculam o `head_mac` na mesma transação.
-- A auditoria ainda confere `lots.ends_at` com o `ends_at_after` do último lance (ou com `original_ends_at`, se não há lances).
+- **`genesis`** is recomputed, not stored. Since it includes the lot rules, changing them after bids exist breaks the chain.
+- **`mac_n`** is stored on each bid. Each bid also records the end time that resulted from it, so every anti-sniping extension is a signed fact.
+- **`head_mac`** is stored on the lot and marks the tip of the chain. Without it, deleting the last bid would go unnoticed. It also binds the lot's state, so cancellation and settlement recompute it in the same transaction.
 
-**Versões da cadeia.** A fórmula acima é a **v2**. Os lotes criados antes dela têm `lots.chain_version = 1` e continuam sendo verificados e recebendo lances com as fórmulas antigas, que não incluem os campos novos (a migration não recalcula nada, porque isso exigiria a chave). Lotes novos nascem na v2. A página de auditoria avisa quando o lote é v1.
+Every HMAC input is an array serialized with `JSON.stringify`, with a fixed order, cents as strings and ISO UTC dates.
 
-Toda entrada do HMAC é um array serializado com `JSON.stringify`, com ordem fixa, valores em centavos como string e datas em ISO UTC. A data do lance é gerada pela aplicação e gravada exatamente como entrou no MAC. Se ela viesse do `now()` do banco, que guarda microssegundos, o valor lido de volta seria diferente do usado no cálculo.
+The audit page shows each bid's status, an overall verdict and a **fingerprint**: the first 16 characters of `head_mac`. The same fingerprint is printed on the receipt, which gives its holder a record, outside the database, of how the chain stood at closing. A lot with a broken chain **is not settled**.
 
-| Adulteração no banco                         | Resultado na auditoria      |
-| -------------------------------------------- | --------------------------- |
-| Alterar valor, licitante ou data de um lance | Adulterado no lance #N      |
-| Editar o MAC de um lance                     | Adulterado no lance #N      |
-| Inserir um lance falso                       | Adulterado no lance #N      |
-| Remover um lance do meio                     | Adulterado                  |
-| Trocar a ordem de dois lances                | Adulterado no lance #N      |
-| Remover o último lance                       | Lances removidos do final   |
-| Alterar o lance atual ou o líder do lote     | Adulterado                  |
-| Alterar o lance inicial ou o incremento      | Adulterado desde o lance #1 |
-| Alterar o fim original (`original_ends_at`)  | Adulterado desde o lance #1 |
-| Alterar o fim atual (`ends_at`) _(v2)_       | Adulterado                  |
-| Alterar o fim gravado em um lance _(v2)_     | Adulterado no lance #N      |
-| Apagar ou criar `cancelled_at` _(v2)_        | Adulterado                  |
-| Apagar ou criar `settled_at` _(v2)_          | Adulterado                  |
+The formula above is **v2**. Lots created before it keep `chain_version = 1` and are still verified with the old formulas, because migrating them would require trusting the current state of the database.
 
-A página de auditoria mostra cada lance com sua situação, o veredito geral e uma **impressão digital** da cadeia: os 16 primeiros caracteres do `head_mac`. A mesma impressão digital aparece no comprovante. Quem guardou o comprovante tem um registro, fora do banco, de como a cadeia estava no fechamento.
+### Try to break it
 
-Um lote com a cadeia adulterada **não é liquidado**: o worker registra um aviso no log e deixa o lote pendente.
-
-#### Testando a detecção
-
-Com o seed rodado, abra o banco local:
+With the seed loaded, open the local database:
 
 ```bash
 docker compose exec db psql -U leilao -d leilao
 ```
 
-Rode um dos comandos abaixo e abra a auditoria do Black Lotus (`/lotes/5eed0000-0000-4000-8000-000000000001/auditoria`). Depois de cada teste, rode `pnpm --filter api seed` para voltar ao estado original.
+Run one of these, then open the Black Lotus audit page (`/lotes/5eed0000-0000-4000-8000-000000000001/auditoria`). Run `pnpm --filter api seed` to restore the data.
 
 ```sql
--- Alterar o valor de um lance -> "Adulterado no lance #1"
+-- Change a bid amount: tampered at bid #1
 UPDATE bids SET amount_cents = amount_cents + 100
 WHERE lot_id = '5eed0000-0000-4000-8000-000000000001' AND seq = 1;
 
--- Apagar o último lance -> "Lances removidos do final"
+-- Delete the last bid: bids removed from the end
 DELETE FROM bids
 WHERE lot_id = '5eed0000-0000-4000-8000-000000000001' AND seq = 5;
 
--- Inserir um lance falso -> "Adulterado no lance #6"
+-- Insert a fake bid: tampered at bid #6
 INSERT INTO bids (lot_id, bidder_id, seq, amount_cents, created_at, mac)
 SELECT lot_id, bidder_id, 6, amount_cents + 1000, now(), repeat('0', 64)
 FROM bids WHERE lot_id = '5eed0000-0000-4000-8000-000000000001' AND seq = 5;
 
--- Trocar a ordem de dois lances -> "Adulterado no lance #1"
-UPDATE bids SET seq = 99 WHERE lot_id = '5eed0000-0000-4000-8000-000000000001' AND seq = 1;
-UPDATE bids SET seq = 1  WHERE lot_id = '5eed0000-0000-4000-8000-000000000001' AND seq = 2;
-UPDATE bids SET seq = 2  WHERE lot_id = '5eed0000-0000-4000-8000-000000000001' AND seq = 99;
-```
-
-Os casos da v2 (o Lightning Bolt é `5eed0000-0000-4000-8000-000000000002` e a Serra Angel, `5eed0000-0000-4000-8000-000000000005`):
-
-```sql
--- Mudar o horário de fim do lote -> "Adulterado" (a ponta da cadeia e o fim do lote não conferem)
+-- Move the end of the lot: tampered
 UPDATE lots SET ends_at = ends_at + interval '1 day'
 WHERE id = '5eed0000-0000-4000-8000-000000000001';
-
--- Mudar o fim original -> "Adulterado no lance #1"
-UPDATE lots SET original_ends_at = original_ends_at + interval '1 day'
-WHERE id = '5eed0000-0000-4000-8000-000000000001';
-
--- Marcar um lote ao vivo como cancelado, sem passar pela API -> "Adulterado"
-UPDATE lots SET cancelled_at = now()
-WHERE id = '5eed0000-0000-4000-8000-000000000002';
-
--- Apagar a liquidação do lote encerrado -> "Adulterado"
-UPDATE lots SET settled_at = NULL
-WHERE id = '5eed0000-0000-4000-8000-000000000005';
 ```
 
-Para testar o inverso de um cancelamento, cancele um lote pelo painel (como `leiloeiro@demo.com`) e rode `UPDATE lots SET cancelled_at = NULL WHERE id = '<id do lote>'`: a auditoria passa a mostrar "Adulterado".
+The same scenarios, and more, are covered by automated tests.
 
-Os mesmos cenários estão cobertos nos testes automatizados da auditoria.
+### What the audit covers and what it does not
 
-#### O que a auditoria cobre e o que não cobre
+Covered:
+- Amount, bidder, time and order of every bid, and bids added or removed (all versions).
+- Current bid and leader, starting price, increment and start time.
+- Original end, current end, each extension, cancellation and settlement: **v2 lots only**.
+- Receipt: winner, amount and fingerprint are checked against the chain.
 
-Coberto:
-- Valor, licitante, horário e ordem de cada lance, e a remoção ou inserção de lances (todas as versões).
-- Lance atual e líder do lote (conferidos contra o último lance), lance inicial, incremento e início do lote.
-- Fim original, fim atual e cada prorrogação, cancelamento (`cancelled_at`) e liquidação (`settled_at`): **só nos lotes v2**.
-- Comprovante: o vencedor, o valor e a impressão digital são conferidos contra o último lance e a ponta da cadeia.
+Not covered:
+- End time, cancellation and settlement of **v1** lots.
+- The receipt row itself, which is checked against the chain but not signed.
+- Title, image, attributes and auctioneer of the lot.
+- Wallet balances.
 
-Não coberto:
-- Fim do lote, cancelamento e liquidação nos lotes **v1**.
-- A linha do comprovante em si (ela é conferida contra a cadeia, mas não é assinada).
-- Título, imagem, atributos e leiloeiro do lote.
-- Saldos das carteiras.
+Limitations:
+- **Restoring an old copy:** someone holding an old, complete copy of a lot and its bids can restore it and the chain stays valid. The receipt fingerprint helps dispute it but does not prevent it.
+- **Key leak:** if `AUDIT_SECRET` leaks, the protection is gone. There is no key rotation.
+- **The server does the verifying:** the key is secret, so third parties cannot verify on their own. This protects against direct database tampering, not against a malicious server.
+- **On demand:** the chain is checked when the audit page is opened and before a lot with bids settles.
 
-Limitações:
-- **Restauração de uma cópia antiga:** quem guardou uma cópia antiga _completa_ do lote e dos lances pode restaurá-la, e a cadeia continua válida. A impressão digital no comprovante ajuda a contestar, mas não impede. A ancoragem externa das impressões digitais, que mitigaria isso, não foi feita.
-- **Vazamento da chave:** se o `AUDIT_SECRET` vazar, a proteção acaba. Não há rotação de chave. Quem tem o banco **e** a chave pode refazer a cadeia inteira.
-- **Quem verifica é o servidor:** a chave é secreta, então a verificação é feita pelo servidor e a página pública mostra o resultado. Isso protege contra adulteração direta no banco, não contra um servidor malicioso. Para que terceiros pudessem verificar sozinhos, seria preciso trocar o HMAC por assinatura digital (Ed25519). Achei que isso ia além do que o desafio pede.
-- **Verificação sob demanda:** a cadeia é conferida quando alguém abre a auditoria e quando um lote com lances vai ser liquidado. Uma adulteração só é percebida nesses momentos. Um lote sem lances é liquidado como "não vendido" sem verificação.
-- **Lotes v1:** os criados antes da v2 mantêm a proteção antiga. Não dá para migrá-los sem a chave e sem confiar no estado atual do banco, então ficam como estão.
+## Security
 
-As decisões desta cadeia estão em [`docs/adr/0006-cadeia-v2-versionada.md`](docs/adr/0006-cadeia-v2-versionada.md).
+- **Sessions:** `httpOnly`, `SameSite=Lax` cookie (`Secure` with the `__Host-` prefix in production) holding a random token. The server stores only its hash, and logout revokes it.
+- **Roles:** public sign-up only creates bidders and ignores a `role` in the body. The role is always read from the database.
+- **Rate limits:** login (5 per minute per IP and e-mail, 20 per IP), sign-up (5 per IP), bids (30 per user) and 300 requests per minute per IP overall. Excess gets `429` with `Retry-After`.
+- **Sign-up:** the answer for a taken e-mail is generic and the password is hashed in both cases.
+- **Headers:** CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and, in production, HSTS.
+- **Origin:** state-changing requests with another site's `Origin` get a 403.
+- **Privacy:** audit, receipt and event stream never show names or e-mails. Each bidder appears under a pseudonym that differs from lot to lot.
 
-### Privacidade
-
-A auditoria, o comprovante e o stream SSE nunca mostram nome ou e-mail. Cada licitante aparece como um pseudônimo, por exemplo **Licitante #a3f9c1**. Os 6 caracteres são os primeiros de `HMAC(K, ["pseudonym", lot_id, user_id])`.
-- O pseudônimo muda de um lote para outro, então não dá para cruzar a atividade de alguém entre lotes.
-- Quando o usuário está logado, a API informa qual é o pseudônimo dele naquele lote. É com isso que a sala mostra "você está ganhando" ou "você foi superado".
-
-### Segurança
-
-- **Sessão:** cookie `httpOnly`, `SameSite=Lax` (e `Secure` com prefixo `__Host-` em produção) com um token aleatório. O servidor guarda só o hash do token; o logout revoga a sessão e o mesmo cookie passa a receber 401. O papel vem sempre do banco.
-- **Papéis:** o cadastro público só cria licitantes e ignora um `role` enviado no corpo. Leiloeiros são criados por script (abaixo).
-- **Limite de tentativas:** login (5 por minuto por IP e e-mail, 20 por IP), cadastro (5 por IP), lances (30 por usuário) e 300 requisições por minuto por IP no geral. Excesso recebe `429` com `RATE_LIMITED` e `Retry-After`, e as telas de entrar e cadastrar mostram a mensagem.
-- **E-mail no cadastro:** a resposta para e-mail já usado é genérica e o hash da senha roda nos dois casos.
-- **Headers:** CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy` e, só em produção, HSTS.
-- **Origem:** `POST`, `PUT`, `PATCH` e `DELETE` com `Origin` de outro site recebem 403.
-- **Logs:** o seed não imprime senha e recusa rodar em produção sem `SEED_ALLOW_PRODUCTION=1`. O log padrão do Fastify não registra corpo nem cookies.
-
-Criar um leiloeiro (a senha vem de `NEW_USER_PASSWORD` ou é pedida sem aparecer na tela):
+To create an auctioneer (the password comes from `NEW_USER_PASSWORD` or a hidden prompt):
 
 ```bash
-pnpm --filter api user:create --role auctioneer --email leiloeiro@exemplo.com --name "Nome do leiloeiro"
+pnpm --filter api user:create --role auctioneer --email auctioneer@example.com --name "Name"
 ```
 
-#### O que a segurança cobre e o que não cobre
+### What security covers and what it does not
 
-| Garantia                         | Cobre                                                            | Não cobre                                                                                                                                                                                                             |
-| -------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Logout revoga a sessão           | O cookie que fez logout recebe 401 em seguida                    | Não há "sair de todos os dispositivos" nem troca de senha. Sessões vencidas só são apagadas no próximo login do dono                                                                                                  |
-| Cadastro não revela e-mail       | Mensagem sem citar o e-mail, tempo parecido e limite por IP      | Quem cadastra um e-mail livre ainda vê o cadastro dar certo, então a enumeração continua possível (sem verificação por e-mail)                                                                                        |
-| Limite de tentativas             | Login, cadastro, lances e geral, antes do hash da senha          | O contador fica na memória do processo (reinicia com o app, não vale entre instâncias). Quem divide um IP divide o limite. A regra de IP supõe só o roteador do Heroku na frente, o que não foi conferido em produção |
-| CSP                              | Scripts só da própria origem; imagens só da origem e da Scryfall | Estilos em linha são permitidos (o Mantine precisa). Conferida sem erro de console na vitrine, sala, auditoria, entrar, carteira, arremates e painel; o formulário de novo lote não foi aberto nessa conferência      |
-| Checagem de `Origin`             | Requisições de navegador vindas de outro site                    | Requisições sem o header `Origin` (curl, outros clientes) passam                                                                                                                                                      |
-| Papel de leiloeiro só por script | Ninguém vira leiloeiro pela API pública                          | Não há tela de administração; quem acessa o banco ou o script é, na prática, administrador                                                                                                                            |
+- **Logout:** the logged-out cookie gets 401. There is no "log out everywhere" or password change, and expired sessions are only deleted on the owner's next login.
+- **E-mail enumeration:** the error does not mention the e-mail, but a successful sign-up with a free address still reveals it was free. There is no e-mail verification.
+- **Rate limits:** counters live in process memory, so they reset on restart and are not shared between instances. Users behind one IP share a limit. The client IP rule assumes exactly one proxy in front of the app.
+- **CSP:** scripts only from the app's origin. Inline styles are allowed because Mantine needs them.
+- **Origin check:** requests without an `Origin` header (curl and other clients) pass.
+- **Auctioneer role:** there is no admin screen. Whoever can run the script or reach the database is, in practice, an administrator.
 
-As decisões e os motivos estão em [`docs/adr`](docs/adr):
-- [0001 Sessões no servidor em vez de JWT](docs/adr/0001-sessoes-no-servidor.md)
-- [0002 O papel não vem do corpo do cadastro](docs/adr/0002-papel-fora-do-cadastro.md)
-- [0003 Cadastro sem revelar se o e-mail existe](docs/adr/0003-cadastro-e-enumeracao-de-emails.md)
-- [0004 Limites de tentativas e IP do cliente](docs/adr/0004-limites-de-tentativas-e-ip-do-cliente.md)
-- [0005 Headers de segurança e checagem de origem](docs/adr/0005-headers-de-seguranca-e-origem.md)
+## Architecture decisions
 
-## Comportamentos que vale conhecer
+The records in [`docs/adr`](docs/adr) are written in Portuguese.
+- [0001 Server-side sessions instead of JWT](docs/adr/0001-sessoes-no-servidor.md)
+- [0002 The role does not come from the sign-up body](docs/adr/0002-papel-fora-do-cadastro.md)
+- [0003 Sign-up without revealing whether an e-mail exists](docs/adr/0003-cadastro-e-enumeracao-de-emails.md)
+- [0004 Rate limits and the client IP](docs/adr/0004-limites-de-tentativas-e-ip-do-cliente.md)
+- [0005 Security headers and origin check](docs/adr/0005-headers-de-seguranca-e-origem.md)
+- [0006 Versioned audit chain v2](docs/adr/0006-cadeia-v2-versionada.md)
+- [0007 Indexes and trigram search](docs/adr/0007-indices-e-busca-trigram.md)
+- [0008 Offset pagination](docs/adr/0008-paginacao-por-offset.md)
+- [0009 Wallet ledger](docs/adr/0009-extrato-da-carteira.md)
 
-- **Comprovante e saldo após o fim do lote:** o lote aparece como encerrado no segundo exato em que termina, mas o comprovante e a movimentação de saldo aparecem até uns 2 segundos depois, no próximo ciclo do worker.
-- **Cancelamento até o fim:** o leiloeiro pode cancelar um lote ao vivo com lances até o último segundo. O histórico continua disponível na auditoria.
-- **Seed redefine os saldos:** rodar o seed de novo volta o saldo das contas demo para R$ 10.000,00. Se uma conta demo estiver liderando um lote criado fora do seed com valor maior que isso, a liquidação desse lote falha pela regra de saldo não negativo.
-- **Imagens:** a cópia do item guarda a URL da imagem, não o arquivo. As imagens ficam na CDN do Scryfall (`cards.scryfall.io`), que é separada da API, mas se essa CDN cair as imagens não carregam.
-- **Uma instância só:** os eventos SSE são distribuídos em memória e o worker roda dentro do processo. O app foi feito para uma única instância. Para escalar horizontalmente, seria preciso trocar a distribuição de eventos (por exemplo, por `LISTEN/NOTIFY` do Postgres).
-- **Recarga periódica:** a sala também busca o lote de novo a cada 20 s, como garantia para quando a conexão SSE cair sem avisar. A vitrine, o painel e "Meus arremates" atualizam a cada 15 s.
-- **Página de estilo (`/estilo`):** é o guia visual do tema, usado durante o desenvolvimento. Só existe em modo de desenvolvimento; em produção, redireciona para a vitrine.
-
-## Estrutura
+## Project layout
 
 ```
 apps/
   api/
     drizzle/         migrations
     src/
-      audit/         cadeia de HMAC e rota de auditoria
-      auth/          cadastro, login, sessão e guard de papel
-      bids/          regras e transação do lance
-      cards/         cliente do Scryfall e busca de cartas
-      events/        stream SSE
-      lots/          lotes, vitrine e painel do leiloeiro
-      receipts/      comprovante
-      settlement/    liquidação e worker
-      wallet/        carteira e depósito
-      seed.ts        dados de demonstração
+      audit/         HMAC chain and audit route
+      auth/          sign-up, login, session and role guard
+      bidder/        won lots
+      bids/          bidding rules and transaction
+      cards/         Scryfall client and card search
+      events/        SSE stream
+      lots/          lots, showcase and auctioneer dashboard
+      receipts/      receipts
+      settlement/    settlement and worker
+      wallet/        wallet, deposits and ledger
+      seed.ts        demo data
   web/
     src/
-      api/generated/ cliente gerado pelo Orval
+      api/generated/ client generated by Orval
       components/
-      routes/        rotas do TanStack Router (uma por arquivo)
-      theme.ts       tema do Mantine
+      routes/        TanStack Router routes (one per file)
+      theme.ts       Mantine theme
 ```
+
+## Roadmap
+
+This project is under active development. Next up, none of it done yet:
+- A new visual identity, with better small-screen layouts and accessibility.
+- Web tests (Vitest, Testing Library) and end-to-end tests.
+- Audit that third parties can verify on their own, with digital signatures and fingerprints anchored outside the database.
+- A full Docker Compose setup and a public demo.
+
+## Background
+
+Mesa de Lances started in October 2026 as a take-home technical challenge and continues as a personal project. It is built with the help of AI coding assistants.
+
+## License
+
+[MIT](LICENSE). Card names and images belong to Wizards of the Coast and are provided by Scryfall. This is an unofficial project, not affiliated with or endorsed by either.

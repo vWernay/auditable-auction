@@ -82,7 +82,7 @@ export function buildApp(options: AppOptions = {}) {
   app.decorateRequest("user", null as never)
 
   app.register(fastifySwagger, {
-    openapi: { info: { title: "Mesa de Lances API", version: "1.0.0" } },
+    openapi: { info: { title: "Hammerproof API", version: "1.0.0" } },
     transform: jsonSchemaTransform,
   })
   // The Swagger UI uses inline script and style, so it has its own CSP

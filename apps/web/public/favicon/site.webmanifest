@@ -1,6 +1,6 @@
 {
-  "name": "Mesa de Lances",
-  "short_name": "Mesa de Lances",
+  "name": "Hammerproof",
+  "short_name": "Hammerproof",
   "icons": [
     {
       "src": "./web-app-manifest-192x192.png",
@@ -15,7 +15,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#0056CB",
-  "background_color": "#0056CB",
+  "theme_color": "#2B3AD1",
+  "background_color": "#2B3AD1",
   "display": "standalone"
 }

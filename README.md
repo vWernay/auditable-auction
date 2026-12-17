@@ -1,4 +1,9 @@
-# Mesa de Lances
+# Hammerproof
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/logo-dark.svg">
+  <img src="apps/web/public/logo.svg" alt="Hammerproof logo: two cards joined by a link, forming an H" height="56">
+</picture>
 
 [![CI](https://github.com/vWernay/auditable-auction/actions/workflows/ci.yml/badge.svg)](https://github.com/vWernay/auditable-auction/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -355,7 +360,7 @@ This project is under active development. Next up, none of it done yet:
 
 ## Background
 
-Mesa de Lances started in October 2026 as a take-home technical challenge and continues as a personal project. It is built with the help of AI coding assistants.
+Hammerproof started in October 2026 as a take-home technical challenge, under the name _Mesa de Lances_, and continues as a personal project. It is built with the help of AI coding assistants.
 
 ## License
 

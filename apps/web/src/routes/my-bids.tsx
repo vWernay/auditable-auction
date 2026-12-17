@@ -24,24 +24,24 @@ import { RouterButton } from "../components/RouterButton"
 import { formatDateTime } from "../lib/format"
 import { bidStateColor } from "../theme"
 
-export const Route = createFileRoute("/arremates")({
+export const Route = createFileRoute("/my-bids")({
   beforeLoad: requireRole("bidder"),
   component: MyBidsPage,
 })
 
 const stateLabel = {
-  leading: "Liderando",
-  outbid: "Superado",
-  won: "Arrematado",
-  lost: "Perdido",
-  cancelled: "Cancelado",
+  leading: "Winning",
+  outbid: "Outbid",
+  won: "Won",
+  lost: "Lost",
+  cancelled: "Cancelled",
 } as const
 
 const filters = {
-  all: "Todos",
-  ongoing: "Em disputa",
-  won: "Arrematados",
-  lost: "Perdidos",
+  all: "All",
+  ongoing: "Active",
+  won: "Won",
+  lost: "Lost",
 } as const
 
 type Filter = keyof typeof filters
@@ -51,7 +51,7 @@ const PAGE_SIZE = 10
 function MyBidsPage() {
   const [filter, setFilter] = useState<Filter>("all")
   const [page, setPage] = useState(1)
-  // O filtro e a página são do servidor; as contagens valem para todos os lotes
+  // Filter and page are handled by the server; the counts cover all lots
   const bids = useGetApiBidderLots(
     { filter, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
     { query: { refetchInterval: 15_000, placeholderData: keepPreviousData } },
@@ -64,8 +64,8 @@ function MyBidsPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Meus arremates"
-        description="Os lotes em que você deu lance e os que arrematou."
+        title="My bids"
+        description="The lots you bid on and the ones you won."
       />
 
       <SegmentedControl
@@ -92,13 +92,13 @@ function MyBidsPage() {
             icon={IconGavel}
             title={
               filter === "all"
-                ? "Você ainda não deu lances"
-                : "Nada por aqui neste filtro"
+                ? "You haven't placed any bids yet"
+                : "Nothing here for this filter"
             }
-            description="Quando você der lances, os lotes aparecem aqui."
+            description="When you place bids, the lots show up here."
             action={
               <RouterButton to="/" variant="default">
-                Ver a vitrine
+                View the catalog
               </RouterButton>
             }
           />
@@ -109,11 +109,11 @@ function MyBidsPage() {
             <Table verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Lote</Table.Th>
-                  <Table.Th>Situação</Table.Th>
-                  <Table.Th ta="right">Meu maior lance</Table.Th>
-                  <Table.Th ta="right">Lance atual</Table.Th>
-                  <Table.Th>Fim</Table.Th>
+                  <Table.Th>Lot</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th ta="right">My highest bid</Table.Th>
+                  <Table.Th ta="right">Current bid</Table.Th>
+                  <Table.Th>Ends</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -156,20 +156,20 @@ function MyBidsPage() {
                     <Table.Td>
                       <Group gap="xs" justify="flex-end" wrap="nowrap">
                         <RouterButton
-                          to="/lotes/$id"
+                          to="/lots/$id"
                           params={{ id: lot.id }}
                           variant="default"
                           size="compact-sm"
                         >
-                          Ver lote
+                          View lot
                         </RouterButton>
                         {lot.receiptId && (
                           <RouterButton
-                            to="/comprovante/$id"
+                            to="/receipts/$id"
                             params={{ id: lot.receiptId }}
                             size="compact-sm"
                           >
-                            Comprovante
+                            Receipt
                           </RouterButton>
                         )}
                       </Group>

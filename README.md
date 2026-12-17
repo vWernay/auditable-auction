@@ -5,8 +5,6 @@
 
 A live auction house for Magic: The Gathering cards, where **anyone can check whether a lot's bid history was tampered with**.
 
-_Mesa de Lances_ is Portuguese for "bidding table". The interface and the API error messages are in Brazilian Portuguese.
-
 ## What it does
 
 - **Auctioneers** search cards on the public [Scryfall](https://scryfall.com/docs/api) API and turn them into lots with a starting price, a minimum increment and a schedule.
@@ -74,13 +72,13 @@ If port 5432 is taken, set `POSTGRES_PORT` in `.env` (for example `5433`) and us
 
 ### Demo accounts
 
-The seed creates these accounts, all with the password `senha12345`:
+The seed creates these accounts, all with the password `demo12345`:
 
-| Role       | E-mail               | Starting balance |
-| ---------- | -------------------- | ---------------- |
-| Auctioneer | `leiloeiro@demo.com` | R$ 0,00          |
-| Bidder     | `ana@demo.com`       | R$ 10.000,00     |
-| Bidder     | `bruno@demo.com`     | R$ 10.000,00     |
+| Role       | Email                 | Starting balance |
+| ---------- | --------------------- | ---------------- |
+| Auctioneer | `auctioneer@demo.com` | $0.00            |
+| Bidder     | `ana@demo.com`        | $10,000.00       |
+| Bidder     | `bruno@demo.com`      | $10,000.00       |
 
 It also creates five lots:
 - **Black Lotus:** live, with 5 bids. Ends 30 days after the seed.
@@ -95,18 +93,18 @@ The seed can be run again at any time. It recreates the three demo accounts and 
 
 ## Screens
 
-| Screen                                                | Route                  |
-| ----------------------------------------------------- | ---------------------- |
-| Showcase: live, scheduled and ended lots, with search | `/`                    |
-| Live lot room                                         | `/lotes/:id`           |
-| Audit page (public)                                   | `/lotes/:id/auditoria` |
-| Auctioneer dashboard, with sales statement            | `/painel`              |
-| Bidder wallet, with balance and statement             | `/carteira`            |
-| Won lots                                              | `/arremates`           |
-| Receipt (public)                                      | `/comprovante/:id`     |
-| Log in and sign up                                    | `/entrar`, `/cadastro` |
+| Screen                                               | Route               |
+| ---------------------------------------------------- | ------------------- |
+| Catalog: live, scheduled and ended lots, with search | `/`                 |
+| Live lot room                                        | `/lots/:id`         |
+| Audit page (public)                                  | `/lots/:id/audit`   |
+| Auctioneer dashboard, with sales statement           | `/dashboard`        |
+| Bidder wallet, with balance and statement            | `/wallet`           |
+| My bids                                              | `/my-bids`          |
+| Receipt (public)                                     | `/receipts/:id`     |
+| Log in and sign up                                   | `/login`, `/signup` |
 
-Light and dark themes are both available. `/estilo` is a style guide that only exists in development.
+Light and dark themes are both available. `/styleguide` is a style guide that only exists in development.
 
 ## Environment variables
 
@@ -120,7 +118,7 @@ Light and dark themes are both available. `/estilo` is a style guide that only e
 | `NODE_ENV`                                          | no         | `development`, `production` or `test`. In `production` the session cookie becomes `Secure` |
 | `DATABASE_SSL`                                      | no         | `true` or `false`. Default: on only in production                                          |
 | `WEB_DIST_DIR`                                      | no         | Folder of the web build served by the API. Set in the Docker image                         |
-| `TEST_DATABASE_URL`                                 | no         | Test database. Default: `leilao_test` on the local Postgres                                |
+| `TEST_DATABASE_URL`                                 | no         | Test database. Default: `auction_test` on the local Postgres                               |
 
 ## Other commands
 
@@ -130,14 +128,14 @@ pnpm lint                       # Biome
 pnpm typecheck                  # tsc on API and web
 pnpm build                      # API and web builds
 pnpm --filter api ledger:check  # checks every balance against its ledger sum
-pnpm --filter api db:bench      # volume database (leilao_bench) and EXPLAIN of the listings
+pnpm --filter api db:bench      # volume database (auction_bench) and EXPLAIN of the listings
 
 # After changing an API route, update the web client:
 pnpm --filter api openapi:export
 pnpm --filter web api:generate
 ```
 
-Tests need the Docker Compose Postgres running. The `leilao_test` database is created and migrated on the first run. The web app has no tests yet.
+Tests need the Docker Compose Postgres running. The `auction_test` database is created and migrated on the first run. The web app has no tests yet.
 
 `pnpm install` also installs a pre-commit hook (`simple-git-hooks` with `lint-staged`) that runs Biome on the staged files. It covers lint and format only; typecheck and tests run in CI.
 
@@ -236,10 +234,10 @@ The formula above is **v2**. Lots created before it keep `chain_version = 1` and
 With the seed loaded, open the local database:
 
 ```bash
-docker compose exec db psql -U leilao -d leilao
+docker compose exec db psql -U auction -d auction
 ```
 
-Run one of these, then open the Black Lotus audit page (`/lotes/5eed0000-0000-4000-8000-000000000001/auditoria`). Run `pnpm --filter api seed` to restore the data.
+Run one of these, then open the Black Lotus audit page (`/lots/5eed0000-0000-4000-8000-000000000001/audit`). Run `pnpm --filter api seed` to restore the data.
 
 ```sql
 -- Change a bid amount: tampered at bid #1
@@ -286,11 +284,11 @@ Limitations:
 
 - **Sessions:** `httpOnly`, `SameSite=Lax` cookie (`Secure` with the `__Host-` prefix in production) holding a random token. The server stores only its hash, and logout revokes it.
 - **Roles:** public sign-up only creates bidders and ignores a `role` in the body. The role is always read from the database.
-- **Rate limits:** login (5 per minute per IP and e-mail, 20 per IP), sign-up (5 per IP), bids (30 per user) and 300 requests per minute per IP overall. Excess gets `429` with `Retry-After`.
-- **Sign-up:** the answer for a taken e-mail is generic and the password is hashed in both cases.
+- **Rate limits:** login (5 per minute per IP and email, 20 per IP), sign-up (5 per IP), bids (30 per user) and 300 requests per minute per IP overall. Excess gets `429` with `Retry-After`.
+- **Sign-up:** the answer for a taken email is generic and the password is hashed in both cases.
 - **Headers:** CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and, in production, HSTS.
 - **Origin:** state-changing requests with another site's `Origin` get a 403.
-- **Privacy:** audit, receipt and event stream never show names or e-mails. Each bidder appears under a pseudonym that differs from lot to lot.
+- **Privacy:** audit, receipt and event stream never show names or emails. Each bidder appears under a pseudonym that differs from lot to lot.
 
 To create an auctioneer (the password comes from `NEW_USER_PASSWORD` or a hidden prompt):
 
@@ -301,7 +299,7 @@ pnpm --filter api user:create --role auctioneer --email auctioneer@example.com -
 ### What security covers and what it does not
 
 - **Logout:** the logged-out cookie gets 401. There is no "log out everywhere" or password change, and expired sessions are only deleted on the owner's next login.
-- **E-mail enumeration:** the error does not mention the e-mail, but a successful sign-up with a free address still reveals it was free. There is no e-mail verification.
+- **Email enumeration:** the error does not mention the email, but a successful sign-up with a free address still reveals it was free. There is no email verification.
 - **Rate limits:** counters live in process memory, so they reset on restart and are not shared between instances. Users behind one IP share a limit. The client IP rule assumes exactly one proxy in front of the app.
 - **CSP:** scripts only from the app's origin. Inline styles are allowed because Mantine needs them.
 - **Origin check:** requests without an `Origin` header (curl and other clients) pass.
@@ -309,16 +307,16 @@ pnpm --filter api user:create --role auctioneer --email auctioneer@example.com -
 
 ## Architecture decisions
 
-The records in [`docs/adr`](docs/adr) are written in Portuguese.
-- [0001 Server-side sessions instead of JWT](docs/adr/0001-sessoes-no-servidor.md)
-- [0002 The role does not come from the sign-up body](docs/adr/0002-papel-fora-do-cadastro.md)
-- [0003 Sign-up without revealing whether an e-mail exists](docs/adr/0003-cadastro-e-enumeracao-de-emails.md)
-- [0004 Rate limits and the client IP](docs/adr/0004-limites-de-tentativas-e-ip-do-cliente.md)
-- [0005 Security headers and origin check](docs/adr/0005-headers-de-seguranca-e-origem.md)
-- [0006 Versioned audit chain v2](docs/adr/0006-cadeia-v2-versionada.md)
-- [0007 Indexes and trigram search](docs/adr/0007-indices-e-busca-trigram.md)
-- [0008 Offset pagination](docs/adr/0008-paginacao-por-offset.md)
-- [0009 Wallet ledger](docs/adr/0009-extrato-da-carteira.md)
+Each record gives the context, the decision and its consequences:
+- [0001 Server-side sessions instead of JWT](docs/adr/0001-server-side-sessions.md)
+- [0002 The role does not come from the sign-up body](docs/adr/0002-role-outside-sign-up.md)
+- [0003 Sign-up without revealing whether an email exists](docs/adr/0003-sign-up-and-email-enumeration.md)
+- [0004 Rate limits and the client IP](docs/adr/0004-rate-limits-and-client-ip.md)
+- [0005 Security headers and origin check](docs/adr/0005-security-headers-and-origin.md)
+- [0006 Versioned audit chain v2](docs/adr/0006-versioned-chain-v2.md)
+- [0007 Indexes and trigram search](docs/adr/0007-indexes-and-trigram-search.md)
+- [0008 Offset pagination](docs/adr/0008-offset-pagination.md)
+- [0009 Wallet ledger](docs/adr/0009-wallet-ledger.md)
 
 ## Project layout
 
@@ -329,11 +327,11 @@ apps/
     src/
       audit/         HMAC chain and audit route
       auth/          sign-up, login, session and role guard
-      bidder/        won lots
+      bidder/        my bids
       bids/          bidding rules and transaction
       cards/         Scryfall client and card search
       events/        SSE stream
-      lots/          lots, showcase and auctioneer dashboard
+      lots/          lots, catalog and auctioneer dashboard
       receipts/      receipts
       settlement/    settlement and worker
       wallet/        wallet, deposits and ledger
@@ -350,6 +348,7 @@ apps/
 
 This project is under active development. Next up, none of it done yet:
 - A new visual identity, with better small-screen layouts and accessibility.
+- English, Spanish and Portuguese locales. The app is English only for now.
 - Web tests (Vitest, Testing Library) and end-to-end tests.
 - Audit that third parties can verify on their own, with digital signatures and fingerprints anchored outside the database.
 - A full Docker Compose setup and a public demo.

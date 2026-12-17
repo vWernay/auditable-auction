@@ -26,7 +26,7 @@ export async function apiFetch<T>(
   if (!res.ok) {
     throw new ApiError(
       res.status,
-      body?.error ?? { code: "UNKNOWN", message: "Erro inesperado." },
+      body?.error ?? { code: "UNKNOWN", message: "Unexpected error." },
     )
   }
   return { data: body, status: res.status, headers: res.headers } as T

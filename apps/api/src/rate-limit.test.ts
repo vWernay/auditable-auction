@@ -10,10 +10,10 @@ afterAll(() => app.close())
 beforeEach(resetDb)
 
 let nextIp = 10
-// cada teste usa um IP próprio, porque o contador fica na memória do app
+// each test uses its own IP, because the counter lives in the app's memory
 const newIp = () => `10.1.0.${nextIp++}`
 
-const login = (ip: string, email: string, password = "errada-errada") =>
+const login = (ip: string, email: string, password = "wrong-wrong") =>
   app.inject({
     method: "POST",
     url: "/api/auth/login",
@@ -27,83 +27,83 @@ const register = (ip: string, email: string, headers = {}) =>
     url: "/api/auth/register",
     remoteAddress: ip,
     headers,
-    payload: { name: "Ana", email, password: "senha12345", role: "bidder" },
+    payload: { name: "Ana", email, password: "demo12345", role: "bidder" },
   })
 
-describe("limite de tentativas no login", () => {
-  it("a 6ª tentativa no mesmo IP e e-mail recebe 429 RATE_LIMITED", async () => {
+describe("login rate limit", () => {
+  it("the 6th attempt from the same IP and email gets 429 RATE_LIMITED", async () => {
     const ip = newIp()
     for (let i = 0; i < 5; i++) {
-      expect((await login(ip, "ana@teste.com")).statusCode).toBe(401)
+      expect((await login(ip, "ana@example.com")).statusCode).toBe(401)
     }
-    const blocked = await login(ip, "ana@teste.com")
+    const blocked = await login(ip, "ana@example.com")
     expect(blocked.statusCode).toBe(429)
     expect(blocked.json().error.code).toBe("RATE_LIMITED")
     expect(blocked.json().error.details.retryAfterSeconds).toBeGreaterThan(0)
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0)
   })
 
-  it("o bloqueio vale mesmo com a senha certa", async () => {
+  it("the block applies even with the right password", async () => {
     const ip = newIp()
-    await register(newIp(), "ana@teste.com")
-    for (let i = 0; i < 5; i++) await login(ip, "ana@teste.com")
-    const blocked = await login(ip, "ana@teste.com", "senha12345")
+    await register(newIp(), "ana@example.com")
+    for (let i = 0; i < 5; i++) await login(ip, "ana@example.com")
+    const blocked = await login(ip, "ana@example.com", "demo12345")
     expect(blocked.statusCode).toBe(429)
   })
 
-  it("outro e-mail no mesmo IP ainda tem tentativas", async () => {
+  it("another email from the same IP still has attempts", async () => {
     const ip = newIp()
-    for (let i = 0; i < 6; i++) await login(ip, "ana@teste.com")
-    expect((await login(ip, "bruno@teste.com")).statusCode).toBe(401)
+    for (let i = 0; i < 6; i++) await login(ip, "ana@example.com")
+    expect((await login(ip, "bruno@example.com")).statusCode).toBe(401)
   })
 
-  it("o mesmo e-mail vindo de outro IP não é bloqueado", async () => {
-    for (let i = 0; i < 6; i++) await login(newIp(), "ana@teste.com")
-    expect((await login(newIp(), "ana@teste.com")).statusCode).toBe(401)
+  it("the same email from another IP is not blocked", async () => {
+    for (let i = 0; i < 6; i++) await login(newIp(), "ana@example.com")
+    expect((await login(newIp(), "ana@example.com")).statusCode).toBe(401)
   })
 
-  it("trocar de e-mail não escapa do limite por IP (20 por minuto)", async () => {
+  it("switching emails does not escape the per-IP limit (20 per minute)", async () => {
     const ip = newIp()
-    for (let i = 0; i < 20; i++) await login(ip, `u${i}@teste.com`)
-    const blocked = await login(ip, "u99@teste.com")
+    for (let i = 0; i < 20; i++) await login(ip, `u${i}@example.com`)
+    const blocked = await login(ip, "u99@example.com")
     expect(blocked.statusCode).toBe(429)
   })
 
-  it("e-mail em caixa diferente conta como o mesmo", async () => {
+  it("an email in a different case counts as the same one", async () => {
     const ip = newIp()
-    for (let i = 0; i < 5; i++) await login(ip, "ANA@teste.com")
-    expect((await login(ip, "ana@teste.com")).statusCode).toBe(429)
+    for (let i = 0; i < 5; i++) await login(ip, "ANA@example.com")
+    expect((await login(ip, "ana@example.com")).statusCode).toBe(429)
   })
 })
 
-describe("limite de tentativas no cadastro", () => {
-  it("o 6º cadastro no mesmo IP recebe 429", async () => {
+describe("sign-up rate limit", () => {
+  it("the 6th sign-up from the same IP gets 429", async () => {
     const ip = newIp()
     for (let i = 0; i < 5; i++) {
-      expect((await register(ip, `u${i}@teste.com`)).statusCode).toBe(201)
+      expect((await register(ip, `u${i}@example.com`)).statusCode).toBe(201)
     }
-    const blocked = await register(ip, "u6@teste.com")
+    const blocked = await register(ip, "u6@example.com")
     expect(blocked.statusCode).toBe(429)
     expect(blocked.json().error.code).toBe("RATE_LIMITED")
   })
 
-  it("um X-Forwarded-For forjado na frente não dá um contador novo", async () => {
-    // o Heroku acrescenta o IP real no fim; o que o cliente manda vem antes
+  it("a forged X-Forwarded-For in front does not give a fresh counter", async () => {
+    // Heroku appends the real IP at the end; whatever the client sends comes before it
     const ip = newIp()
     for (let i = 0; i < 5; i++) {
-      await register(ip, `u${i}@teste.com`, {
+      await register(ip, `u${i}@example.com`, {
         "x-forwarded-for": `9.9.9.${i}, 203.0.113.7`,
       })
     }
-    const blocked = await register(ip, "u6@teste.com", {
+    const blocked = await register(ip, "u6@example.com", {
       "x-forwarded-for": "8.8.8.8, 203.0.113.7",
     })
     expect(blocked.statusCode).toBe(429)
   })
 })
 
-describe("limite global e de lances", () => {
-  it("passa de 300 requisições por minuto no mesmo IP e recebe 429", async () => {
+describe("global and bid limits", () => {
+  it("going over 300 requests per minute from the same IP gets 429", async () => {
     const ip = newIp()
     const get = () =>
       app.inject({ method: "GET", url: "/api/health", remoteAddress: ip })
@@ -112,10 +112,10 @@ describe("limite global e de lances", () => {
     expect(last).toBe(429)
   })
 
-  it("o 31º lance do mesmo usuário em um minuto recebe 429", async () => {
+  it("the 31st bid from the same user in one minute gets 429", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id)
-    const bidder = await signUp(app, "bidder", "lances@teste.com")
+    const bidder = await signUp(app, "bidder", "bids@example.com")
     const bid = () =>
       app.inject({
         method: "POST",
@@ -126,7 +126,7 @@ describe("limite global e de lances", () => {
       })
     let last = 0
     for (let i = 0; i < 31; i++) last = (await bid()).statusCode
-    // os 30 primeiros chegam à regra de lance (recusados por valor ou saldo); o 31º é barrado antes
+    // the first 30 reach the bid rules (rejected for amount or balance); the 31st is blocked before that
     expect(last).toBe(429)
   })
 })

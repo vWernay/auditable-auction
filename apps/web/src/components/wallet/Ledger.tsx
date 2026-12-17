@@ -15,11 +15,11 @@ import { RouterAnchor } from "../RouterAnchor"
 const PAGE_SIZE = 10
 
 const kindLabel: Record<GetApiWalletEntries200ItemsItem["kind"], string> = {
-  opening: "Saldo inicial",
-  deposit: "Depósito",
-  lot_debit: "Arremate",
-  lot_credit: "Venda",
-  adjustment: "Ajuste",
+  opening: "Opening balance",
+  deposit: "Deposit",
+  lot_debit: "Purchase",
+  lot_credit: "Sale",
+  adjustment: "Adjustment",
 }
 
 function Entry({ entry }: { entry: GetApiWalletEntries200ItemsItem }) {
@@ -34,14 +34,14 @@ function Entry({ entry }: { entry: GetApiWalletEntries200ItemsItem }) {
           <Text size="sm" lineClamp={1}>
             {entry.lotTitle ? (
               <RouterAnchor
-                to="/lotes/$id"
+                to="/lots/$id"
                 params={{ id: entry.lotId }}
                 size="sm"
               >
                 {entry.lotTitle}
               </RouterAnchor>
             ) : (
-              "Lote removido"
+              "Lot removed"
             )}
           </Text>
         )}
@@ -55,14 +55,14 @@ function Entry({ entry }: { entry: GetApiWalletEntries200ItemsItem }) {
           <Money cents={Math.abs(entry.amountCents)} />
         </Text>
         <Text size="xs" c="dimmed">
-          Saldo <Money cents={entry.balanceAfterCents} />
+          Balance <Money cents={entry.balanceAfterCents} />
         </Text>
       </div>
     </Group>
   )
 }
 
-// Extrato da conta: depósitos e arremates (licitante) ou vendas (leiloeiro)
+// Account statement: deposits and purchases (bidder) or sales (auctioneer)
 export function Ledger() {
   const [page, setPage] = useState(1)
   const entries = useGetApiWalletEntries(
@@ -85,8 +85,8 @@ export function Ledger() {
       <Paper>
         <EmptyState
           icon={IconReceipt2}
-          title="Nenhuma movimentação ainda"
-          description="Depósitos, arremates e vendas aparecem aqui."
+          title="No transactions yet"
+          description="Deposits, purchases and sales show up here."
         />
       </Paper>
     )

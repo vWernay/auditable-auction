@@ -32,12 +32,12 @@ export function LotsGrid({
             }}
             action={
               <RouterButton
-                to="/lotes/$id"
+                to="/lots/$id"
                 params={{ id: lot.id }}
                 variant="light"
                 fullWidth
               >
-                Ver lote
+                View lot
               </RouterButton>
             }
           />
@@ -51,7 +51,7 @@ export function LotsSkeleton({ count = 8 }: { count?: number }) {
   return (
     <Grid>
       {Array.from({ length: count }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: lista fixa de placeholders
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed list of placeholders
         <Grid.Col key={i} span={columns}>
           <Card>
             <Card.Section>

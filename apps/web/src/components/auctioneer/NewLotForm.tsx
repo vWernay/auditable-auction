@@ -28,19 +28,19 @@ import type { CardResult } from "./CardSearch"
 
 const DATE_FORMAT = "YYYY-MM-DD HH:mm:ss"
 const money = {
-  prefix: "R$ ",
+  prefix: "$",
   decimalScale: 2,
   fixedDecimalScale: true,
-  decimalSeparator: ",",
-  thousandSeparator: ".",
+  decimalSeparator: ".",
+  thousandSeparator: ",",
   allowNegative: false,
 } as const
 
 const durations = [
-  { label: "1 hora", hours: 1 },
-  { label: "6 horas", hours: 6 },
-  { label: "24 horas", hours: 24 },
-  { label: "3 dias", hours: 72 },
+  { label: "1 hour", hours: 1 },
+  { label: "6 hours", hours: 6 },
+  { label: "24 hours", hours: 24 },
+  { label: "3 days", hours: 72 },
 ]
 
 type Props = {
@@ -69,18 +69,18 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
     },
     validate: {
       startingBid: (v) =>
-        Number(v) > 0 ? null : "Informe um valor maior que zero",
+        Number(v) > 0 ? null : "Enter a value greater than zero",
       increment: (v) =>
-        Number(v) > 0 ? null : "Informe um valor maior que zero",
+        Number(v) > 0 ? null : "Enter a value greater than zero",
       startsAt: (v, values) =>
         values.startNow || dayjs(v).isAfter(dayjs().subtract(1, "minute"))
           ? null
-          : "O início não pode estar no passado",
+          : "The start cannot be in the past",
       endsAt: (v, values) => {
         const start = values.startNow ? dayjs() : dayjs(values.startsAt)
         return dayjs(v).isAfter(start)
           ? null
-          : "O fim deve ser depois do início"
+          : "The end must be after the start"
       },
     },
   })
@@ -109,8 +109,8 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
           queryClient.invalidateQueries({ queryKey: getGetApiLotsQueryKey() })
           notifications.show({
             color: "green",
-            title: "Lote criado",
-            message: `${res.data.title} já está na vitrine.`,
+            title: "Lot created",
+            message: `${res.data.title} is now in the catalog.`,
           })
           onCreated()
         },
@@ -122,7 +122,7 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
           setFormError(
             err instanceof ApiError
               ? err.message
-              : "Não foi possível falar com o servidor. Tente novamente.",
+              : "Could not reach the server. Try again.",
           )
         },
       },
@@ -142,7 +142,7 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
               {card.set} · {rarityLabel(card.rarity)}
             </Text>
             <Button variant="default" size="xs" onClick={onChangeCard}>
-              Trocar carta
+              Change card
             </Button>
           </Stack>
 
@@ -151,16 +151,16 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
               <Alert
                 color="red"
                 icon={<IconAlertCircle size={18} />}
-                title="Não foi possível criar o lote"
+                title="Could not create the lot"
               >
                 {formError}
               </Alert>
             )}
             <NumberInput
-              label="Lance inicial"
+              label="Starting bid"
               description={
                 card.refPriceUsd
-                  ? `Sugestão baseada no preço de referência (US$ ${card.refPriceUsd}).`
+                  ? `Suggestion based on the reference price ($${card.refPriceUsd}).`
                   : undefined
               }
               required
@@ -168,28 +168,30 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
               {...form.getInputProps("startingBid")}
             />
             <NumberInput
-              label="Incremento mínimo"
-              description="Quanto cada lance precisa superar o anterior."
+              label="Minimum increment"
+              description="How much each bid must exceed the previous one."
               required
               {...money}
               {...form.getInputProps("increment")}
             />
             <Checkbox
-              label="Começar agora"
+              label="Start now"
               {...form.getInputProps("startNow", { type: "checkbox" })}
             />
             {!form.values.startNow && (
               <DateTimePicker
-                label="Início"
-                valueFormat="DD/MM/YYYY HH:mm"
+                label="Start"
+                valueFormat="MM/DD/YYYY hh:mm A"
+                timePickerProps={{ format: "12h" }}
                 minDate={dayjs().format(DATE_FORMAT)}
                 required
                 {...form.getInputProps("startsAt")}
               />
             )}
             <DateTimePicker
-              label="Fim"
-              valueFormat="DD/MM/YYYY HH:mm"
+              label="End"
+              valueFormat="MM/DD/YYYY hh:mm A"
+              timePickerProps={{ format: "12h" }}
               required
               {...form.getInputProps("endsAt")}
             />
@@ -211,10 +213,10 @@ export function NewLotForm({ card, onChangeCard, onCreated }: Props) {
               ))}
             </Group>
             <Text size="xs" c="dimmed">
-              Lances nos últimos 2 minutos prorrogam o fim do leilão.
+              Bids in the last 2 minutes extend the end of the auction.
             </Text>
             <Button type="submit" loading={create.isPending}>
-              Publicar lote
+              Publish lot
             </Button>
           </Stack>
         </SimpleGrid>

@@ -27,8 +27,8 @@ function filterCondition(filter: BidderFilter, userId: string) {
   return undefined
 }
 
-// Lotes em que o usuário deu lance; o comprovante só existe para quem venceu.
-// A página e o filtro são do banco, e as contagens valem para todos os lotes do usuário.
+// Lots the user has bid on; the receipt only exists for the winner.
+// Paging and filtering happen in the database, and the counts cover all of the user's lots.
 export async function listBidderLots(
   userId: string,
   {

@@ -21,40 +21,40 @@ const register = (email: string) =>
   app.inject({
     method: "POST",
     url: "/api/auth/register",
-    payload: { name: "Ana", email, password: "senha12345", role: "bidder" },
+    payload: { name: "Ana", email, password: "demo12345", role: "bidder" },
   })
 
-describe("cadastro com e-mail já usado", () => {
-  it("responde com mensagem genérica, sem citar o e-mail nem 'cadastrado'", async () => {
-    await register("ana@teste.com")
-    const response = await register("ana@teste.com")
+describe("sign-up with an email already in use", () => {
+  it("answers with a generic message, without naming the email or saying it is registered", async () => {
+    await register("ana@example.com")
+    const response = await register("ana@example.com")
 
     expect(response.statusCode).toBe(400)
     const { error } = response.json()
     expect(error.code).toBe("REGISTRATION_FAILED")
-    expect(error.message).toBe(
-      "Não foi possível concluir o cadastro com esses dados.",
+    expect(error.message).toBe("Could not complete sign-up with these details.")
+    expect(response.body).not.toMatch(
+      /registered|exists|already|ana@example\.com|taken/i,
     )
-    expect(response.body).not.toMatch(/cadastrad|existe|ana@teste\.com|taken/i)
   })
 
-  it("não abre sessão quando o cadastro falha", async () => {
-    await register("ana@teste.com")
-    const response = await register("ana@teste.com")
+  it("does not open a session when sign-up fails", async () => {
+    await register("ana@example.com")
+    const response = await register("ana@example.com")
     expect(response.cookies).toHaveLength(0)
   })
 
-  it("o e-mail em outra caixa também é o mesmo", async () => {
-    await register("ana@teste.com")
-    const response = await register("ANA@teste.com")
+  it("the email in a different case is also the same", async () => {
+    await register("ana@example.com")
+    const response = await register("ANA@example.com")
     expect(response.json().error.code).toBe("REGISTRATION_FAILED")
   })
 
-  it("roda o hash da senha nos dois casos, para o tempo não denunciar", async () => {
+  it("runs the password hash in both cases, so the timing does not give it away", async () => {
     const hash = vi.spyOn(argon2, "hash")
-    await register("nova@teste.com")
+    await register("new@example.com")
     const afterNew = hash.mock.calls.length
-    await register("nova@teste.com")
+    await register("new@example.com")
     const afterDuplicate = hash.mock.calls.length
     hash.mockRestore()
 

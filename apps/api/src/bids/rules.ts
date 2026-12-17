@@ -20,21 +20,26 @@ export function minimumBidCents(
 
 export function assertBiddable(lot: Lot, bidderId: string, now: Date) {
   if (lot.cancelledAt) {
-    throw new AppError(409, "LOT_CANCELLED", "Este lote foi cancelado.")
+    throw new AppError(409, "LOT_CANCELLED", "This lot was cancelled.")
   }
   if (now < lot.startsAt) {
-    throw new AppError(409, "LOT_NOT_STARTED", "Este lote ainda não começou.", {
-      startsAt: lot.startsAt.toISOString(),
-    })
+    throw new AppError(
+      409,
+      "LOT_NOT_STARTED",
+      "This lot has not started yet.",
+      {
+        startsAt: lot.startsAt.toISOString(),
+      },
+    )
   }
   if (now >= lot.endsAt || lot.settledAt) {
-    throw new AppError(409, "LOT_ENDED", "Este lote já foi encerrado.")
+    throw new AppError(409, "LOT_ENDED", "This lot has already ended.")
   }
   if (lot.leaderId === bidderId) {
     throw new AppError(
       409,
       "ALREADY_WINNING",
-      "Você já está ganhando este lote.",
+      "You are already winning this lot.",
     )
   }
 }
@@ -45,7 +50,7 @@ export function assertAboveMinimum(lot: Lot, amountCents: number) {
     throw new AppError(
       422,
       "BID_BELOW_MINIMUM",
-      `O lance mínimo agora é ${formatCents(minimumCents)}.`,
+      `The minimum bid is now ${formatCents(minimumCents)}.`,
       { minimumCents },
     )
   }
@@ -61,13 +66,13 @@ export function assertFunds(
     throw new AppError(
       422,
       "INSUFFICIENT_FUNDS",
-      `Saldo insuficiente. Disponível: ${formatCents(availableCents)}.`,
+      `Insufficient balance. Available: ${formatCents(availableCents)}.`,
       { availableCents },
     )
   }
 }
 
-// Um lance nos últimos 2 minutos deixa sempre 2 minutos restantes.
+// A bid in the last 2 minutes always leaves 2 minutes on the clock.
 export function extendedEndsAt(endsAt: Date, now: Date) {
   const target = new Date(now.getTime() + EXTENSION_MS)
   return target > endsAt ? target : endsAt

@@ -6,53 +6,41 @@ import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { zod4Resolver } from "mantine-form-zod-resolver"
 import { useState } from "react"
 import { z } from "zod"
-import { usePostApiAuthRegister } from "../api/generated/api"
+import { usePostApiAuthLogin } from "../api/generated/api"
 import { requireGuest, safeRedirect, setSession } from "../auth/session"
 import { AuthCard } from "../components/auth/AuthCard"
 import { RouterAnchor } from "../components/RouterAnchor"
 import { applyApiError } from "../lib/form"
 
 const schema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Informe seu nome")
-    .max(100, "Máximo de 100 caracteres"),
-  email: z.email("Informe um e-mail válido"),
-  password: z
-    .string()
-    .min(8, "A senha precisa ter pelo menos 8 caracteres")
-    .max(128, "Máximo de 128 caracteres"),
+  email: z.email("Enter a valid email"),
+  password: z.string().min(1, "Enter your password"),
 })
 
-export const Route = createFileRoute("/cadastro")({
+export const Route = createFileRoute("/login")({
   validateSearch: z.object({
     redirect: z.string().optional().catch(undefined),
   }),
   beforeLoad: requireGuest,
-  component: RegisterPage,
+  component: LoginPage,
 })
 
-function RegisterPage() {
+function LoginPage() {
   const { redirect } = Route.useSearch()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const register = usePostApiAuthRegister()
+  const login = usePostApiAuthLogin()
   const [formError, setFormError] = useState<string | null>(null)
 
   const form = useForm({
-    mode: "controlled",
-    initialValues: {
-      name: "",
-      email: "",
-      password: "",
-    },
+    mode: "uncontrolled",
+    initialValues: { email: "", password: "" },
     validate: zod4Resolver(schema),
   })
 
   const submit = form.onSubmit((values) => {
     setFormError(null)
-    register.mutate(
+    login.mutate(
       { data: values },
       {
         onSuccess: (res) => {
@@ -66,12 +54,12 @@ function RegisterPage() {
 
   return (
     <AuthCard
-      title="Criar conta de licitante"
+      title="Log in"
       subtitle={
         <>
-          Já tem conta?{" "}
-          <RouterAnchor to="/entrar" search={{ redirect }} size="sm">
-            Entrar
+          Don't have an account?{" "}
+          <RouterAnchor to="/signup" search={{ redirect }} size="sm">
+            Create account
           </RouterAnchor>
         </>
       }
@@ -84,27 +72,22 @@ function RegisterPage() {
             </Alert>
           )}
           <TextInput
-            label="Nome"
-            autoComplete="name"
-            required
-            {...form.getInputProps("name")}
-          />
-          <TextInput
-            label="E-mail"
-            placeholder="voce@exemplo.com"
+            label="Email"
+            placeholder="you@example.com"
             autoComplete="email"
             required
+            key={form.key("email")}
             {...form.getInputProps("email")}
           />
           <PasswordInput
-            label="Senha"
-            description="Mínimo de 8 caracteres"
-            autoComplete="new-password"
+            label="Password"
+            autoComplete="current-password"
             required
+            key={form.key("password")}
             {...form.getInputProps("password")}
           />
-          <Button type="submit" fullWidth loading={register.isPending}>
-            Criar conta
+          <Button type="submit" fullWidth loading={login.isPending}>
+            Log in
           </Button>
         </Stack>
       </form>

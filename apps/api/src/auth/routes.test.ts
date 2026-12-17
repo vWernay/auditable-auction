@@ -14,8 +14,8 @@ beforeEach(resetDb)
 
 const credentials = {
   name: "Ana",
-  email: "ana@teste.com",
-  password: "senha12345",
+  email: "ana@example.com",
+  password: "demo12345",
   role: "bidder",
 }
 
@@ -46,8 +46,8 @@ async function signUpAndLogin() {
   return tokenOf(login)
 }
 
-describe("sessões no servidor", () => {
-  it("o cadastro abre uma sessão com cookie HttpOnly e SameSite=Lax", async () => {
+describe("server-side sessions", () => {
+  it("sign-up opens a session with an HttpOnly, SameSite=Lax cookie", async () => {
     const response = await post("/api/auth/register", credentials)
     expect(response.statusCode).toBe(201)
     const cookie = response.cookies.find((c) => c.name === SESSION_COOKIE)
@@ -57,7 +57,7 @@ describe("sessões no servidor", () => {
     expect((await me(cookie?.value)).statusCode).toBe(200)
   })
 
-  it("o banco guarda só o hash do token, nunca o valor do cookie", async () => {
+  it("the database stores only the token hash, never the cookie value", async () => {
     const token = await signUpAndLogin()
     const rows = await db.select().from(sessions)
     expect(rows.length).toBeGreaterThan(0)
@@ -65,7 +65,7 @@ describe("sessões no servidor", () => {
     expect(rows.every((row) => /^[0-9a-f]{64}$/.test(row.id))).toBe(true)
   })
 
-  it("o logout revoga a sessão: o mesmo cookie volta a dar 401", async () => {
+  it("logout revokes the session: the same cookie gets 401 again", async () => {
     const token = await signUpAndLogin()
     expect((await me(token)).statusCode).toBe(200)
 
@@ -80,7 +80,7 @@ describe("sessões no servidor", () => {
     expect(rows.filter((row) => row.revokedAt !== null)).toHaveLength(1)
   })
 
-  it("o logout de uma sessão não derruba as outras do mesmo usuário", async () => {
+  it("logging out of one session does not end the user's other sessions", async () => {
     const first = await signUpAndLogin()
     const second = tokenOf(
       await post("/api/auth/login", {
@@ -93,45 +93,45 @@ describe("sessões no servidor", () => {
     expect((await me(second)).statusCode).toBe(200)
   })
 
-  it("sair sem sessão também responde 204", async () => {
+  it("logging out without a session also answers 204", async () => {
     expect((await post("/api/auth/logout")).statusCode).toBe(204)
-    expect((await post("/api/auth/logout", undefined, "lixo")).statusCode).toBe(
-      204,
-    )
+    expect(
+      (await post("/api/auth/logout", undefined, "garbage")).statusCode,
+    ).toBe(204)
   })
 
-  it("recusa sessão vencida", async () => {
+  it("rejects an expired session", async () => {
     const token = await signUpAndLogin()
     await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) })
     expect((await me(token)).statusCode).toBe(401)
   })
 
-  it("recusa token inventado ou alterado", async () => {
+  it("rejects a made-up or altered token", async () => {
     const token = await signUpAndLogin()
-    expect((await me("lixo")).statusCode).toBe(401)
+    expect((await me("garbage")).statusCode).toBe(401)
     expect((await me(`${token}x`)).statusCode).toBe(401)
     expect((await me()).statusCode).toBe(401)
   })
 
-  it("o papel vem do banco, não do cookie", async () => {
+  it("the role comes from the database, not the cookie", async () => {
     const token = await signUpAndLogin()
     await db.update(users).set({ role: "auctioneer" })
     expect((await me(token)).json().role).toBe("auctioneer")
   })
 
-  it("o login com senha errada não abre sessão", async () => {
+  it("login with a wrong password does not open a session", async () => {
     await post("/api/auth/register", credentials)
     const response = await post("/api/auth/login", {
       email: credentials.email,
-      password: "errada-errada",
+      password: "wrong-wrong",
     })
     expect(response.statusCode).toBe(401)
     expect(tokenOf(response)).toBe("")
-    // só a sessão aberta pelo cadastro
+    // only the session opened by sign-up
     expect(await db.select().from(sessions)).toHaveLength(1)
   })
 
-  it("apaga as sessões vencidas do usuário no próximo login", async () => {
+  it("deletes the user's expired sessions on the next login", async () => {
     const token = await signUpAndLogin()
     await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) })
     await signUpAndLoginAgain()
@@ -149,8 +149,8 @@ async function signUpAndLoginAgain() {
   return tokenOf(login)
 }
 
-describe("usuário removido", () => {
-  it("a sessão some junto com o usuário", async () => {
+describe("deleted user", () => {
+  it("the session goes away with the user", async () => {
     await signUpAndLogin()
     await db.delete(users).where(eq(users.email, credentials.email))
     expect(await db.select().from(sessions)).toHaveLength(0)

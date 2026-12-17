@@ -22,17 +22,17 @@ const postDeposit = (cookies: { token: string }, payload: object) =>
   app.inject({ method: "POST", url: "/api/wallet/deposits", cookies, payload })
 
 describe("GET /api/wallet", () => {
-  it("exige login", async () => {
+  it("requires login", async () => {
     const response = await app.inject({ method: "GET", url: "/api/wallet" })
     expect(response.statusCode).toBe(401)
   })
 
-  it("é só para licitantes", async () => {
+  it("is for bidders only", async () => {
     const { cookies } = await signUp("auctioneer")
     expect((await getWallet(cookies)).statusCode).toBe(403)
   })
 
-  it("começa zerada", async () => {
+  it("starts at zero", async () => {
     const { cookies } = await signUp("bidder")
     const response = await getWallet(cookies)
     expect(response.statusCode).toBe(200)
@@ -43,7 +43,7 @@ describe("GET /api/wallet", () => {
     })
   })
 
-  it("separa o comprometido do disponível enquanto lidera", async () => {
+  it("separates committed from available while leading", async () => {
     const { id, cookies } = await signUp("bidder")
     await db.update(users).set({ balanceCents: 50_000 }).where(eq(users.id, id))
     const auctioneer = await createUser({ role: "auctioneer" })
@@ -72,7 +72,7 @@ describe("GET /api/wallet", () => {
 })
 
 describe("POST /api/wallet/deposits", () => {
-  it("soma o valor ao saldo", async () => {
+  it("adds the amount to the balance", async () => {
     const { cookies } = await signUp("bidder")
     const first = await postDeposit(cookies, { amountCents: 25_000 })
     expect(first.statusCode).toBe(201)
@@ -86,7 +86,7 @@ describe("POST /api/wallet/deposits", () => {
     })
   })
 
-  it("aceita o valor máximo e recusa acima dele", async () => {
+  it("accepts the maximum amount and rejects anything above it", async () => {
     const { cookies } = await signUp("bidder")
     expect(
       (await postDeposit(cookies, { amountCents: MAX_DEPOSIT_CENTS }))
@@ -98,21 +98,24 @@ describe("POST /api/wallet/deposits", () => {
     ).toBe(400)
   })
 
-  it.each([0, -100, 10.5, "100", null])("recusa o valor %s", async (amount) => {
-    const { cookies } = await signUp("bidder")
-    const response = await postDeposit(cookies, { amountCents: amount })
-    expect(response.statusCode).toBe(400)
-    expect(response.json().error.code).toBe("VALIDATION_ERROR")
-  })
+  it.each([0, -100, 10.5, "100", null])(
+    "rejects the amount %s",
+    async (amount) => {
+      const { cookies } = await signUp("bidder")
+      const response = await postDeposit(cookies, { amountCents: amount })
+      expect(response.statusCode).toBe(400)
+      expect(response.json().error.code).toBe("VALIDATION_ERROR")
+    },
+  )
 
-  it("é só para licitantes", async () => {
+  it("is for bidders only", async () => {
     const { cookies } = await signUp("auctioneer")
     expect(
       (await postDeposit(cookies, { amountCents: 1_000 })).statusCode,
     ).toBe(403)
   })
 
-  it("não perde depósitos simultâneos", async () => {
+  it("does not lose simultaneous deposits", async () => {
     const user = await createUser()
     await Promise.all(Array.from({ length: 10 }, () => deposit(user.id, 100)))
     const [saved] = await db.select().from(users).where(eq(users.id, user.id))

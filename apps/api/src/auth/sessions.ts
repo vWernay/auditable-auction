@@ -7,11 +7,11 @@ import { env } from "../env.js"
 
 export const SESSION_SECONDS = 7 * 24 * 60 * 60
 
-// O prefixo __Host- exige Secure e Path=/, então só vale em produção (HTTPS)
+// The __Host- prefix requires Secure and Path=/, so it only works in production (HTTPS)
 export const SESSION_COOKIE =
   env.NODE_ENV === "production" ? "__Host-token" : "token"
 
-// O banco guarda só o hash: um vazamento da tabela não entrega sessões válidas
+// The database stores only the hash: a leaked table does not hand out valid sessions
 const hashToken = (token: string) =>
   createHash("sha256").update(token).digest("hex")
 
@@ -22,7 +22,7 @@ export async function createSession(userId: string) {
     userId,
     expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000),
   })
-  // Limpa as sessões vencidas deste usuário
+  // Clean up this user's expired sessions
   await db
     .delete(sessions)
     .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())))

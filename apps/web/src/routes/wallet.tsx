@@ -29,12 +29,12 @@ import { PageHeader } from "../components/PageHeader"
 import { Ledger } from "../components/wallet/Ledger"
 import { formatCents } from "../lib/format"
 
-export const Route = createFileRoute("/carteira")({
+export const Route = createFileRoute("/wallet")({
   beforeLoad: requireRole("bidder"),
   component: WalletPage,
 })
 
-// Mesmo teto da API (centavos).
+// Same cap as the API (in cents).
 const MAX_DEPOSIT = 100_000
 const quick = [50, 100, 500, 1_000]
 
@@ -71,11 +71,13 @@ function DepositForm() {
   const submit = () => {
     const value = Number(amount)
     if (!Number.isFinite(value) || value <= 0) {
-      setError("Informe um valor maior que zero.")
+      setError("Enter a value greater than zero.")
       return
     }
     if (value > MAX_DEPOSIT) {
-      setError(`O depósito máximo é ${formatCents(MAX_DEPOSIT * 100)} por vez.`)
+      setError(
+        `The maximum deposit is ${formatCents(MAX_DEPOSIT * 100)} at a time.`,
+      )
       return
     }
     setError(null)
@@ -90,15 +92,15 @@ function DepositForm() {
           })
           notifications.show({
             color: "green",
-            title: "Depósito realizado",
-            message: `${formatCents(cents)} adicionados ao seu saldo.`,
+            title: "Deposit completed",
+            message: `${formatCents(cents)} added to your balance.`,
           })
         },
         onError: (err) =>
           setError(
             err instanceof ApiError
               ? err.message
-              : "Não foi possível falar com o servidor. Tente novamente.",
+              : "Could not reach the server. Try again.",
           ),
       },
     )
@@ -107,18 +109,18 @@ function DepositForm() {
   return (
     <Paper p="md">
       <Stack gap="sm">
-        <Title order={3}>Depositar</Title>
+        <Title order={3}>Deposit</Title>
         <Text size="sm" c="dimmed">
-          O depósito é simulado: nenhum valor real é cobrado. Limite de{" "}
-          {formatCents(MAX_DEPOSIT * 100)} por vez.
+          Deposits are simulated: no real money is charged. Limit of{" "}
+          {formatCents(MAX_DEPOSIT * 100)} at a time.
         </Text>
         <NumberInput
-          label="Valor do depósito"
-          prefix="R$ "
+          label="Deposit amount"
+          prefix="$"
           decimalScale={2}
           fixedDecimalScale
-          decimalSeparator=","
-          thousandSeparator="."
+          decimalSeparator="."
+          thousandSeparator=","
           allowNegative={false}
           value={amount}
           onChange={setAmount}
@@ -143,14 +145,14 @@ function DepositForm() {
           <Alert
             color="red"
             icon={<IconAlertCircle size={18} />}
-            title="Não foi possível depositar"
+            title="Could not deposit"
           >
             {error}
           </Alert>
         )}
         <Group>
           <Button onClick={submit} loading={deposit.isPending}>
-            Depositar
+            Deposit
           </Button>
         </Group>
       </Stack>
@@ -164,17 +166,17 @@ function WalletPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Carteira"
-        description="Seu saldo para dar lances. Os valores são simulados."
+        title="Wallet"
+        description="Your balance for placing bids. All amounts are simulated."
       />
 
-      <Tabs defaultValue="saldo" keepMounted={false}>
+      <Tabs defaultValue="balance" keepMounted={false}>
         <Tabs.List mb="lg">
-          <Tabs.Tab value="saldo">Saldo</Tabs.Tab>
-          <Tabs.Tab value="extrato">Extrato</Tabs.Tab>
+          <Tabs.Tab value="balance">Balance</Tabs.Tab>
+          <Tabs.Tab value="statement">Statement</Tabs.Tab>
         </Tabs.List>
 
-        <Tabs.Panel value="saldo">
+        <Tabs.Panel value="balance">
           <Stack gap="lg">
             {wallet.isPending ? (
               <Skeleton h={130} />
@@ -186,18 +188,18 @@ function WalletPage() {
             ) : (
               <Group grow align="stretch">
                 <Balance
-                  label="Saldo total"
-                  hint="Tudo o que você depositou, menos o que já pagou."
+                  label="Total balance"
+                  hint="Everything you deposited, minus what you already paid."
                   cents={wallet.data.data.balanceCents}
                 />
                 <Balance
-                  label="Comprometido"
-                  hint="Soma dos lances em que você está ganhando agora."
+                  label="Committed"
+                  hint="Sum of the bids you are currently winning."
                   cents={wallet.data.data.committedCents}
                 />
                 <Balance
-                  label="Disponível"
-                  hint="O que ainda pode usar em novos lances."
+                  label="Available"
+                  hint="What you can still use on new bids."
                   cents={wallet.data.data.availableCents}
                   strong
                 />
@@ -208,7 +210,7 @@ function WalletPage() {
           </Stack>
         </Tabs.Panel>
 
-        <Tabs.Panel value="extrato">
+        <Tabs.Panel value="statement">
           <Ledger />
         </Tabs.Panel>
       </Tabs>

@@ -55,9 +55,9 @@ export function CardSearch({ selected, onSelect }: Props) {
   return (
     <Stack gap="md">
       <TextInput
-        label="Buscar carta"
-        description="Pesquisa no Scryfall, em inglês. Ex.: lightning bolt"
-        placeholder="Nome da carta"
+        label="Search cards"
+        description="Searches Scryfall. Example: lightning bolt"
+        placeholder="Card name"
         leftSection={<IconSearch size={16} />}
         value={text}
         onChange={(event) => {
@@ -68,12 +68,12 @@ export function CardSearch({ selected, onSelect }: Props) {
 
       {q.length < 2 ? (
         <Text size="sm" c="dimmed">
-          Digite pelo menos 2 letras para buscar.
+          Type at least 2 letters to search.
         </Text>
       ) : search.isPending ? (
         <SimpleGrid cols={{ base: 2, sm: 4, md: 5 }}>
           {Array.from({ length: 5 }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: lista fixa de placeholders
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed list of placeholders
             <Skeleton key={i} h={250} />
           ))}
         </SimpleGrid>
@@ -83,8 +83,8 @@ export function CardSearch({ selected, onSelect }: Props) {
         <Paper>
           <EmptyState
             icon={IconSearch}
-            title="Nenhuma carta encontrada"
-            description={`Nada para "${q}". Tente outro nome.`}
+            title="No cards found"
+            description={`Nothing for "${q}". Try another name.`}
           />
         </Paper>
       ) : (
@@ -113,7 +113,7 @@ export function CardSearch({ selected, onSelect }: Props) {
                 </Text>
                 {card.refPriceUsd && (
                   <Text size="xs" c="dimmed">
-                    Referência: US$ {card.refPriceUsd}
+                    Reference: ${card.refPriceUsd}
                   </Text>
                 )}
               </UnstyledButton>
@@ -121,7 +121,8 @@ export function CardSearch({ selected, onSelect }: Props) {
           </SimpleGrid>
           <Group justify="space-between">
             <Text size="sm" c="dimmed">
-              {search.data?.data.total} resultado(s)
+              {search.data?.data.total}{" "}
+              {search.data?.data.total === 1 ? "result" : "results"}
             </Text>
             <Group gap="xs">
               <Button
@@ -130,16 +131,16 @@ export function CardSearch({ selected, onSelect }: Props) {
                 disabled={page === 1}
                 onClick={() => setPage((p) => p - 1)}
               >
-                Anterior
+                Previous
               </Button>
-              <Text size="sm">Página {page}</Text>
+              <Text size="sm">Page {page}</Text>
               <Button
                 variant="default"
                 size="xs"
                 disabled={!search.data?.data.hasMore}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Próxima
+                Next
               </Button>
             </Group>
           </Group>

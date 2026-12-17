@@ -8,8 +8,8 @@ import { bids, lots, receipts, users } from "./db/schema.js"
 import { settleLot } from "./settlement/service.js"
 import { recordEntry } from "./wallet/ledger.js"
 
-// Dados de demo
-const PASSWORD = "senha12345"
+// Demo data
+const PASSWORD = "demo12345"
 const DEPOSIT_CENTS = 1_000_000
 
 const minute = 60_000
@@ -17,7 +17,7 @@ const hour = 60 * minute
 const day = 24 * hour
 
 const accounts = [
-  { email: "leiloeiro@demo.com", name: "Leiloeiro Demo", role: "auctioneer" },
+  { email: "auctioneer@demo.com", name: "Demo Auctioneer", role: "auctioneer" },
   { email: "ana@demo.com", name: "Ana Souza", role: "bidder" },
   { email: "bruno@demo.com", name: "Bruno Lima", role: "bidder" },
 ] as const
@@ -40,14 +40,14 @@ type Seed = {
   card: Card
   startingBidCents: number
   minIncrementCents: number
-  // Início e fim em relação a agora
+  // Start and end relative to now
   startsIn: number
   endsIn: number
-  // Lances: licitante, valor e quanto tempo atrás foram dados
+  // Bids: bidder, amount and how long ago they were placed
   bids: { by: "ana" | "bruno"; cents: number; ago: number }[]
 }
 
-// Cartas fixas no código
+// Cards hardcoded here
 const cards: Record<string, Card> = {
   lotus: {
     scryfallId: "bd8fa327-dd41-4737-8f19-2cf5eb1f7cdd",
@@ -116,10 +116,10 @@ const cards: Record<string, Card> = {
   },
 }
 
-// Ids fixos
+// Fixed ids
 const lotSeeds: Seed[] = [
   {
-    // Ao vivo, com disputa acirrada
+    // Live, with heated competition
     id: "5eed0000-0000-4000-8000-000000000001",
     card: cards.lotus,
     startingBidCents: 50_000,
@@ -135,7 +135,7 @@ const lotSeeds: Seed[] = [
     ],
   },
   {
-    // Termina em minutos: serve para ver a contagem e o anti-sniping
+    // Ends in minutes: good for seeing the countdown and anti-sniping
     id: "5eed0000-0000-4000-8000-000000000002",
     card: cards.bolt,
     startingBidCents: 2_000,
@@ -149,7 +149,7 @@ const lotSeeds: Seed[] = [
     ],
   },
   {
-    // Ao vivo, sem lances ainda
+    // Live, no bids yet
     id: "5eed0000-0000-4000-8000-000000000003",
     card: cards.birds,
     startingBidCents: 3_000,
@@ -159,7 +159,7 @@ const lotSeeds: Seed[] = [
     bids: [],
   },
   {
-    // Agendado
+    // Scheduled
     id: "5eed0000-0000-4000-8000-000000000004",
     card: cards.counterspell,
     startingBidCents: 1_500,
@@ -169,7 +169,7 @@ const lotSeeds: Seed[] = [
     bids: [],
   },
   {
-    // Encerrado e arrematado, gera o comprovante
+    // Ended and sold, generates the receipt
     id: "5eed0000-0000-4000-8000-000000000005",
     card: cards.angel,
     startingBidCents: 1_000,
@@ -206,7 +206,7 @@ async function upsertAccounts() {
         .returning({ id: users.id })
       ids[account.email.split("@")[0]] = row.id
 
-      // O saldo volta ao valor da demonstração; o extrato registra a diferença
+      // The balance goes back to the demo value; the ledger records the difference
       const delta = values.balanceCents - (before?.balanceCents ?? 0)
       if (delta !== 0) {
         await recordEntry(tx, {
@@ -264,12 +264,12 @@ async function createLot(seed: Seed, auctioneerId: string, now: Date) {
   })
 }
 
-// As contas de demonstração têm senha conhecida, então não rodam em produção sem aviso
+// The demo accounts have a known password, so they don't run in production without a warning
 if (
   process.env.NODE_ENV === "production" &&
   !process.env.SEED_ALLOW_PRODUCTION
 ) {
-  console.error("seed recusado em produção. Defina SEED_ALLOW_PRODUCTION=1.")
+  console.error("seed refused in production. Set SEED_ALLOW_PRODUCTION=1.")
   process.exit(1)
 }
 
@@ -279,8 +279,8 @@ try {
 
   const now = new Date()
   for (const seed of lotSeeds) {
-    await createLot(seed, ids.leiloeiro, now)
-    // Os lances passam pelo mesmo serviço da API, com o relógio no passado, logo a cadeia de HMAC e as regras são as de verdade
+    await createLot(seed, ids.auctioneer, now)
+    // Bids go through the same service as the API, with the clock in the past, so the HMAC chain and the rules are the real ones
     for (const bid of seed.bids) {
       await placeBid(
         { lotId: seed.id, bidderId: ids[bid.by], amountCents: bid.cents },
@@ -289,17 +289,17 @@ try {
     }
   }
 
-  // O lote encerrado é liquidado na hora
+  // The ended lot is settled right away
   const settled = await settleLot(lotSeeds[4].id)
   const [check] = await db
     .select({ settledAt: lots.settledAt })
     .from(lots)
     .where(eq(lots.id, lotSeeds[4].id))
   if (settled.outcome !== "sold" || !check.settledAt) {
-    throw new Error(`lote encerrado não foi liquidado: ${settled.outcome}`)
+    throw new Error(`ended lot was not settled: ${settled.outcome}`)
   }
 
-  console.log(`seed ok: ${lotSeeds.length} lotes, ${accounts.length} contas`)
+  console.log(`seed ok: ${lotSeeds.length} lots, ${accounts.length} accounts`)
   for (const account of accounts) {
     console.log(`  ${account.role.padEnd(10)} ${account.email}`)
   }

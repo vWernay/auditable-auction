@@ -6,7 +6,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     globalSetup: ["./src/test/global-setup.ts"],
     setupFiles: ["./src/test/setup.ts"],
-    // os testes compartilham o mesmo banco
+    // tests share the same database
     fileParallelism: false,
     env: {
       DATABASE_URL: TEST_DATABASE_URL,

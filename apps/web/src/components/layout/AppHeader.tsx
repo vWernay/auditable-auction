@@ -85,7 +85,7 @@ export function AppHeader() {
             onClick={toggle}
             hiddenFrom="sm"
             size="sm"
-            aria-label="Abrir menu"
+            aria-label="Open menu"
           />
         </Group>
       </Container>
@@ -120,7 +120,7 @@ export function AppHeader() {
                   logout()
                 }}
               >
-                Sair
+                Log out
               </Button>
             </Stack>
           ) : (

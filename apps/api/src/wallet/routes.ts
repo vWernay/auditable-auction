@@ -37,7 +37,7 @@ export const walletRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   )
 
-  // Extrato: vale para licitante (depósitos e arremates) e leiloeiro (créditos)
+  // Ledger: applies to bidders (deposits and wins) and auctioneers (credits)
   app.get(
     "/entries",
     {

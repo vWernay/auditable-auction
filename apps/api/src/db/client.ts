@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
 import { env } from "../env.js"
 
-// O Postgres do Heroku exige SSL, com certificado autoassinado
+// Heroku Postgres requires SSL, with a self-signed certificate
 const useSsl = env.DATABASE_SSL
   ? env.DATABASE_SSL === "true"
   : env.NODE_ENV === "production"

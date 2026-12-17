@@ -26,7 +26,7 @@ export async function settleLot(
   clock: Clock = () => new Date(),
 ): Promise<SettleResult> {
   const result = await db.transaction(async (tx): Promise<SettleResult> => {
-    // SKIP LOCKED: se um lance ou outro worker está com o lote, tenta na próxima
+    // SKIP LOCKED: if a bid or another worker holds the lot, try again next time
     const [lot] = await tx
       .select()
       .from(lots)
@@ -34,13 +34,13 @@ export async function settleLot(
       .for("update", { skipLocked: true })
     if (!lot) return { outcome: "skipped", lotId }
 
-    // Conferindo de novo, um lance de última hora pode ter prorrogado o lote
+    // Checking again, since a last-minute bid may have extended the lot
     const now = clock()
     if (lot.settledAt || lot.cancelledAt || now < lot.endsAt) {
       return { outcome: "skipped", lotId }
     }
 
-    // A liquidação entra na cadeia, então o head_mac é recalculado com settled_at
+    // Settlement goes into the chain, so head_mac is recomputed with settled_at
     const settledHead = async () =>
       chain.headMac(
         { ...lot, settledAt: now },
@@ -68,7 +68,7 @@ export async function settleLot(
     const winnerId = lot.leaderId
     const amountCents = lot.currentBidCents
 
-    // Ordem de locks: lote, depois os usuários por id
+    // Lock order: lot, then users by id
     for (const userId of [winnerId, lot.auctioneerId].sort()) {
       await tx
         .select({ id: users.id })
@@ -101,7 +101,7 @@ export async function settleLot(
       lotId,
     })
 
-    // UNIQUE (lot_id) em receipts impede liquidar o mesmo lote duas vezes
+    // UNIQUE (lot_id) on receipts prevents settling the same lot twice
     const headMac = await settledHead()
     const [receipt] = await tx
       .insert(receipts)
@@ -127,7 +127,7 @@ export async function settleLot(
     }
   })
 
-  // Só depois do commit; lote adulterado ou pulado não gera evento
+  // Only after the commit; a tampered or skipped lot emits no event
   if (result.outcome === "sold") {
     lotEvents.publish(lotId, {
       type: "settled",
@@ -145,7 +145,7 @@ export async function settleLot(
   return result
 }
 
-// Um lote com problema não trava os outros
+// A problem lot does not block the others
 export async function settleDueLots(clock: Clock = () => new Date()) {
   const due = await db
     .select({ id: lots.id })

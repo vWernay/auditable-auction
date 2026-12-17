@@ -4,15 +4,15 @@ import { createAccount } from "../auth/accounts.js"
 import { pool } from "../db/client.js"
 
 const usage =
-  "uso: pnpm --filter api user:create --role auctioneer --email a@b.com --name Nome\n" +
-  "A senha vem de NEW_USER_PASSWORD ou é pedida sem aparecer na tela."
+  "usage: pnpm --filter api user:create --role auctioneer --email a@b.com --name Name\n" +
+  "The password comes from NEW_USER_PASSWORD or is prompted for with no echo."
 
-// Pergunta a senha sem mostrar o que é digitado
+// Asks for the password without echoing what is typed
 function askPassword(): Promise<string> {
   return new Promise((resolve) => {
     const rl = createInterface({ input: process.stdin, terminal: true })
     const write = rl as unknown as { _writeToOutput: (s: string) => void }
-    process.stdout.write("Senha: ")
+    process.stdout.write("Password: ")
     write._writeToOutput = () => {}
     rl.question("", (answer) => {
       rl.close()
@@ -42,7 +42,7 @@ try {
       password,
       role: values.role as "auctioneer" | "bidder",
     })
-    console.log(`usuário criado: ${user.email} (${user.role})`)
+    console.log(`user created: ${user.email} (${user.role})`)
   }
 } catch (err) {
   console.error(err instanceof Error ? err.message : err)

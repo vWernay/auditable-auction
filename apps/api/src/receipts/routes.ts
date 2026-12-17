@@ -22,7 +22,7 @@ const receiptSchema = z.object({
   chainValid: z.boolean(),
 })
 
-// Público: identifica o vencedor só pelo pseudônimo daquele lote
+// Public: identifies the winner only by that lot's pseudonym
 export const receiptRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/:id",
@@ -38,8 +38,7 @@ export const receiptRoutes: FastifyPluginAsyncZod = async (app) => {
         .from(receipts)
         .innerJoin(lots, eq(lots.id, receipts.lotId))
         .where(eq(receipts.id, request.params.id))
-      if (!row)
-        throw new AppError(404, "NOT_FOUND", "Comprovante não encontrado.")
+      if (!row) throw new AppError(404, "NOT_FOUND", "Receipt not found.")
       const { receipt, lot } = row
 
       const rows = await db

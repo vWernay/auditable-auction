@@ -54,8 +54,8 @@ const inLot = (minutesIn: number) => () => addMs(T0, minutes(minutesIn))
 async function setup() {
   const auctioneer = await createUser({ role: "auctioneer" })
   const ana = await createUser({
-    name: "Ana Secreta",
-    email: "ana.secreta@teste.com",
+    name: "Ana Secret",
+    email: "ana.secret@example.com",
     balanceCents: 100_000,
   })
   const bruno = await createUser({ balanceCents: 100_000 })
@@ -65,8 +65,8 @@ async function setup() {
   return { auctioneer, ana, bruno, lot, bid }
 }
 
-describe("GET /api/lots/:id/events: conexão", () => {
-  it("abre um stream SSE e confirma a conexão", async () => {
+describe("GET /api/lots/:id/events: connection", () => {
+  it("opens an SSE stream and confirms the connection", async () => {
     const { lot } = await setup()
     const s = await stream(lot.id)
 
@@ -77,12 +77,12 @@ describe("GET /api/lots/:id/events: conexão", () => {
     expect(await s.waitFor(() => s.comments.includes(": connected"))).toBe(true)
   })
 
-  it("é público: não pede login", async () => {
+  it("is public: does not ask for login", async () => {
     const { lot } = await setup()
     expect((await stream(lot.id)).response.status).toBe(200)
   })
 
-  it("responde 404 e 400 sem abrir stream", async () => {
+  it("answers 404 and 400 without opening a stream", async () => {
     const missing = await fetch(
       `${baseUrl}/api/lots/00000000-0000-4000-8000-000000000000/events`,
     )
@@ -90,11 +90,11 @@ describe("GET /api/lots/:id/events: conexão", () => {
     const body = (await missing.json()) as { error: { code: string } }
     expect(body.error.code).toBe("NOT_FOUND")
 
-    const invalid = await fetch(`${baseUrl}/api/lots/nao-e-uuid/events`)
+    const invalid = await fetch(`${baseUrl}/api/lots/not-a-uuid/events`)
     expect(invalid.status).toBe(400)
   })
 
-  it("manda um ping periodico para o proxy não fechar a conexão", async () => {
+  it("sends a periodic ping so the proxy does not close the connection", async () => {
     const { lot } = await setup()
     const s = await stream(lot.id)
     expect(
@@ -104,7 +104,7 @@ describe("GET /api/lots/:id/events: conexão", () => {
     ).toBe(true)
   })
 
-  it("para de assinar quando o cliente desconecta", async () => {
+  it("stops subscribing when the client disconnects", async () => {
     const { lot } = await setup()
     const s = await stream(lot.id)
     expect(lotEvents.count(lot.id)).toBe(1)
@@ -115,7 +115,7 @@ describe("GET /api/lots/:id/events: conexão", () => {
     expect(gone).toBe(true)
   })
 
-  it("encerra os streams quando o servidor é desligado", async () => {
+  it("ends the streams when the server shuts down", async () => {
     const other = buildApp({ sseHeartbeatMs: 40 })
     await other.listen({ port: 0, host: "127.0.0.1" })
     const address = other.server.address()
@@ -133,8 +133,8 @@ describe("GET /api/lots/:id/events: conexão", () => {
   })
 })
 
-describe("evento bid", () => {
-  it("chega com o lance e o próximo mínimo", async () => {
+describe("bid event", () => {
+  it("arrives with the bid and the next minimum", async () => {
     const { lot, ana, bid } = await setup()
     const s = await stream(lot.id)
 
@@ -154,7 +154,7 @@ describe("evento bid", () => {
     })
   })
 
-  it("traz o novo fim quando o anti-sniping prorroga", async () => {
+  it("carries the new end time when anti-sniping extends", async () => {
     const { lot, ana, bid } = await setup()
     const s = await stream(lot.id)
 
@@ -166,19 +166,19 @@ describe("evento bid", () => {
     )
   })
 
-  it("não expõe dados do licitante", async () => {
+  it("does not expose bidder data", async () => {
     const { lot, ana, bid } = await setup()
     const s = await stream(lot.id)
     await bid(ana, 10_000)
     await s.waitForEvents(1)
 
     const raw = JSON.stringify(s.events)
-    expect(raw).not.toContain("Ana Secreta")
-    expect(raw).not.toContain("ana.secreta")
+    expect(raw).not.toContain("Ana Secret")
+    expect(raw).not.toContain("ana.secret")
     expect(raw).not.toContain(ana.id)
   })
 
-  it("chega só para quem está no lote certo", async () => {
+  it("only reaches those on the right lot", async () => {
     const { lot, auctioneer, ana, bid } = await setup()
     const otherLot = await createLot(auctioneer.id)
     const here = await stream(lot.id)
@@ -192,7 +192,7 @@ describe("evento bid", () => {
     expect(elsewhere.events).toHaveLength(0)
   })
 
-  it("chega para todos os espectadores", async () => {
+  it("reaches all viewers", async () => {
     const { lot, ana, bid } = await setup()
     const viewers = await Promise.all([
       stream(lot.id),
@@ -206,7 +206,7 @@ describe("evento bid", () => {
       expect(await viewer.waitForEvents(1)).toBe(true)
   })
 
-  it("mantém a ordem dos lances", async () => {
+  it("keeps the order of the bids", async () => {
     const { lot, ana, bruno, bid } = await setup()
     const s = await stream(lot.id)
 
@@ -223,11 +223,11 @@ describe("evento bid", () => {
     ).toEqual([10_000, 10_500, 11_000])
   })
 
-  it("só sai depois do commit: o lance já está gravado quando o evento chega", async () => {
+  it("only goes out after the commit: the bid is already stored when the event arrives", async () => {
     const { lot, ana, bid } = await setup()
     let savedWhenNotified: number | null = null
     const unsubscribe = lotEvents.subscribe(lot.id, () => {
-      // roda no mesmo tick da publicação; a consulta abaixo é feita logo depois
+      // runs in the same tick as the publish; the query below runs right after
       void db
         .select()
         .from(bids)
@@ -244,7 +244,7 @@ describe("evento bid", () => {
     expect(savedWhenNotified).toBe(1)
   })
 
-  it("lance recusado não gera evento", async () => {
+  it("a rejected bid emits no event", async () => {
     const { lot, ana, bid } = await setup()
     const s = await stream(lot.id)
 
@@ -256,11 +256,11 @@ describe("evento bid", () => {
     expect(s.events).toHaveLength(0)
   })
 
-  it("um espectador com problema não derruba o lance nem os outros", async () => {
+  it("a misbehaving viewer does not break the bid or the others", async () => {
     const { lot, ana, bid } = await setup()
     const s = await stream(lot.id)
     const unsubscribe = lotEvents.subscribe(lot.id, () => {
-      throw new Error("conexão quebrada")
+      throw new Error("broken connection")
     })
 
     await expect(bid(ana, 10_000)).resolves.toMatchObject({ bid: { seq: 1 } })
@@ -269,8 +269,8 @@ describe("evento bid", () => {
   })
 })
 
-describe("evento cancelled", () => {
-  it("chega quando o leiloeiro cancela", async () => {
+describe("cancelled event", () => {
+  it("arrives when the auctioneer cancels", async () => {
     const { lot, auctioneer } = await setup()
     const s = await stream(lot.id)
 
@@ -280,7 +280,7 @@ describe("evento cancelled", () => {
     expect(s.events[0]).toEqual({ event: "cancelled", data: {} })
   })
 
-  it("cancelar de novo não repete o evento", async () => {
+  it("cancelling again does not repeat the event", async () => {
     const { lot, auctioneer } = await setup()
     const s = await stream(lot.id)
 
@@ -292,7 +292,7 @@ describe("evento cancelled", () => {
     expect(s.events).toHaveLength(1)
   })
 
-  it("cancelamento recusado não gera evento", async () => {
+  it("a rejected cancellation emits no event", async () => {
     const { lot, auctioneer, ana, bid } = await setup()
     await bid(ana, 10_000)
     const s = await stream(lot.id)
@@ -306,15 +306,15 @@ describe("evento cancelled", () => {
   })
 })
 
-describe("evento settled", () => {
-  it("chega com o comprovante e o pseudônimo do vencedor", async () => {
+describe("settled event", () => {
+  it("arrives with the receipt and the winner's pseudonym", async () => {
     const { lot, bruno, bid, ana } = await setup()
     await bid(ana, 10_000, 10)
     await bid(bruno, 12_000, 20)
     const s = await stream(lot.id)
 
     const result = await settleLot(lot.id, inLot(61))
-    if (result.outcome !== "sold") throw new Error("não liquidou")
+    if (result.outcome !== "sold") throw new Error("did not settle")
 
     expect(await s.waitForEvents(1)).toBe(true)
     expect(s.events[0]).toEqual({
@@ -326,7 +326,7 @@ describe("evento settled", () => {
     })
   })
 
-  it("lote sem lances encerra sem comprovante e sem vencedor", async () => {
+  it("a lot with no bids ends with no receipt and no winner", async () => {
     const { lot } = await setup()
     const s = await stream(lot.id)
 
@@ -339,20 +339,20 @@ describe("evento settled", () => {
     })
   })
 
-  it("não avisa quando o lote é pulado ou está adulterado", async () => {
+  it("does not notify when the lot is skipped or tampered with", async () => {
     const { lot, ana, bid } = await setup()
     await bid(ana, 10_000)
     const s = await stream(lot.id)
 
-    await settleLot(lot.id, inLot(30)) // ainda não terminou
+    await settleLot(lot.id, inLot(30)) // has not ended yet
     await db.update(lots).set({ currentBidCents: 1 }).where(eq(lots.id, lot.id))
-    await settleLot(lot.id, inLot(61)) // adulterado
+    await settleLot(lot.id, inLot(61)) // tampered
     await new Promise((resolve) => setTimeout(resolve, 100))
 
     expect(s.events).toHaveLength(0)
   })
 
-  it("liquidar de novo não repete o evento", async () => {
+  it("settling again does not repeat the event", async () => {
     const { lot, ana, bid } = await setup()
     await bid(ana, 10_000)
     const s = await stream(lot.id)

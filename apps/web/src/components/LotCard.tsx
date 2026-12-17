@@ -20,7 +20,7 @@ export type LotCardData = {
 
 type Props = {
   lot: LotCardData
-  // horário atual em ms; quem usa o card controla a contagem
+  // current time in ms; whoever uses the card controls the countdown
   now: number
   action?: ReactNode
 }
@@ -28,12 +28,12 @@ type Props = {
 function timeLine(lot: LotCardData, now: number) {
   if (lot.status === "live") {
     const left = new Date(lot.endsAt).getTime() - now
-    return left > 0 ? `Termina em ${formatTimeLeft(left)}` : "Encerrando..."
+    return left > 0 ? `Ends in ${formatTimeLeft(left)}` : "Ending..."
   }
   if (lot.status === "scheduled") {
-    return `Começa em ${formatTimeLeft(new Date(lot.startsAt).getTime() - now)}`
+    return `Starts in ${formatTimeLeft(new Date(lot.startsAt).getTime() - now)}`
   }
-  return `Encerrado em ${formatDateTime(lot.endsAt)}`
+  return `Ended ${formatDateTime(lot.endsAt)}`
 }
 
 export function LotCard({ lot, now, action }: Props) {
@@ -63,7 +63,7 @@ export function LotCard({ lot, now, action }: Props) {
         <Group justify="space-between" align="flex-end" wrap="nowrap">
           <div>
             <Text size="xs" c="dimmed">
-              {hasBids ? "Lance atual" : "Lance inicial"}
+              {hasBids ? "Current bid" : "Starting bid"}
             </Text>
             <Money
               cents={lot.currentBidCents ?? lot.startingBidCents}
@@ -79,7 +79,7 @@ export function LotCard({ lot, now, action }: Props) {
             {timeLine(lot, now)}
           </Text>
           <Text size="sm" c="dimmed">
-            {lot.bidCount === 1 ? "1 lance" : `${lot.bidCount} lances`}
+            {lot.bidCount === 1 ? "1 bid" : `${lot.bidCount} bids`}
           </Text>
         </Group>
 

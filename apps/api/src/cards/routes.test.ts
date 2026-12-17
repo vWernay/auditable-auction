@@ -32,28 +32,28 @@ const bolt = {
   image_uris: { normal: "https://cards.scryfall.io/normal/front/bolt.jpg" },
 }
 
-// Cada teste usa uma busca diferente, porque o cliente guarda cache.
+// Each test uses a different search, because the client caches results.
 const search = (q: string, cookies?: { token: string }) =>
   app.inject({ method: "GET", url: `/api/cards/search?q=${q}`, cookies })
 
 describe("GET /api/cards/search", () => {
-  it("exige login", async () => {
+  it("requires login", async () => {
     expect((await search("bolt")).statusCode).toBe(401)
   })
 
-  it("é só para leiloeiros", async () => {
+  it("is for auctioneers only", async () => {
     const { cookies } = await signUp("bidder")
     expect((await search("bolt", cookies)).statusCode).toBe(403)
   })
 
-  it("valida o tamanho da busca", async () => {
+  it("validates the search length", async () => {
     const { cookies } = await signUp("auctioneer")
     const response = await search("a", cookies)
     expect(response.statusCode).toBe(400)
     expect(response.json().error.code).toBe("VALIDATION_ERROR")
   })
 
-  it("devolve as cartas normalizadas", async () => {
+  it("returns the normalized cards", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -61,7 +61,7 @@ describe("GET /api/cards/search", () => {
       ),
     )
     const { cookies } = await signUp("auctioneer")
-    const response = await search("rota-ok", cookies)
+    const response = await search("route-ok", cookies)
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({
@@ -84,7 +84,7 @@ describe("GET /api/cards/search", () => {
     })
   })
 
-  it("responde 503 quando o Scryfall está fora do ar", async () => {
+  it("answers 503 when Scryfall is down", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -92,13 +92,13 @@ describe("GET /api/cards/search", () => {
       }),
     )
     const { cookies } = await signUp("auctioneer")
-    const response = await search("rota-fora", cookies)
+    const response = await search("route-down", cookies)
 
     expect(response.statusCode).toBe(503)
     expect(response.json().error.code).toBe("EXTERNAL_API_UNAVAILABLE")
   })
 
-  it("o resto da API continua de pé com o Scryfall fora do ar", async () => {
+  it("the rest of the API stays up when Scryfall is down", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {

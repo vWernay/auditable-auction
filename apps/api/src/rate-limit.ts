@@ -5,11 +5,11 @@ const tooMany = (seconds: number) =>
   new AppError(
     429,
     "RATE_LIMITED",
-    `Muitas tentativas. Tente de novo em ${seconds} s.`,
+    `Too many attempts. Try again in ${seconds} s.`,
     { retryAfterSeconds: seconds },
   )
 
-// Erro do limite global (o plugin lança o que este builder devolve)
+// Global limit error (the plugin throws what this builder returns)
 export const globalLimitError = (_req: FastifyRequest, ctx: { ttl: number }) =>
   tooMany(Math.ceil(ctx.ttl / 1000))
 
@@ -20,9 +20,9 @@ type Rule = {
   key: (request: FastifyRequest) => string
 }
 
-// Limite extra para uma rota. O nome vai na chave para que as regras não se misturem
+// Extra limit for one route. The name goes in the key so rules don't mix
 export function limitBy(app: FastifyInstance, rule: Rule) {
-  // sem o plugin (testes), não limita
+  // without the plugin (tests), no limiting
   if (!app.hasDecorator("createRateLimit")) return async () => {}
   const check = app.createRateLimit({
     max: rule.max,

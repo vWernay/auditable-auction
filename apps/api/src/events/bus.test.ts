@@ -4,87 +4,87 @@ import { createLotEvents, type LotEvent } from "./bus.js"
 const cancelled: LotEvent = { type: "cancelled", data: {} }
 
 describe("createLotEvents", () => {
-  it("entrega o evento só para quem assinou aquele lote", () => {
+  it("delivers the event only to subscribers of that lot", () => {
     const bus = createLotEvents()
     const a = vi.fn()
     const b = vi.fn()
-    bus.subscribe("lote-a", a)
-    bus.subscribe("lote-b", b)
+    bus.subscribe("lot-a", a)
+    bus.subscribe("lot-b", b)
 
-    bus.publish("lote-a", cancelled)
+    bus.publish("lot-a", cancelled)
 
     expect(a).toHaveBeenCalledWith(cancelled)
     expect(b).not.toHaveBeenCalled()
   })
 
-  it("entrega para todos os assinantes do mesmo lote", () => {
+  it("delivers to all subscribers of the same lot", () => {
     const bus = createLotEvents()
     const first = vi.fn()
     const second = vi.fn()
-    bus.subscribe("lote", first)
-    bus.subscribe("lote", second)
+    bus.subscribe("lot", first)
+    bus.subscribe("lot", second)
 
-    bus.publish("lote", cancelled)
+    bus.publish("lot", cancelled)
 
     expect(first).toHaveBeenCalledTimes(1)
     expect(second).toHaveBeenCalledTimes(1)
   })
 
-  it("para de entregar depois de cancelar a assinatura", () => {
+  it("stops delivering after unsubscribing", () => {
     const bus = createLotEvents()
     const listener = vi.fn()
-    const unsubscribe = bus.subscribe("lote", listener)
+    const unsubscribe = bus.subscribe("lot", listener)
 
     unsubscribe()
-    bus.publish("lote", cancelled)
+    bus.publish("lot", cancelled)
 
     expect(listener).not.toHaveBeenCalled()
-    expect(bus.count("lote")).toBe(0)
+    expect(bus.count("lot")).toBe(0)
   })
 
-  it("cancelar duas vezes não atrapalha os outros", () => {
+  it("unsubscribing twice does not affect the others", () => {
     const bus = createLotEvents()
     const keep = vi.fn()
-    const unsubscribe = bus.subscribe("lote", () => {})
-    bus.subscribe("lote", keep)
+    const unsubscribe = bus.subscribe("lot", () => {})
+    bus.subscribe("lot", keep)
 
     unsubscribe()
     unsubscribe()
-    bus.publish("lote", cancelled)
+    bus.publish("lot", cancelled)
 
     expect(keep).toHaveBeenCalledTimes(1)
-    expect(bus.count("lote")).toBe(1)
+    expect(bus.count("lot")).toBe(1)
   })
 
-  it("um assinante que falha não impede os outros", () => {
+  it("a failing subscriber does not stop the others", () => {
     const bus = createLotEvents()
     const healthy = vi.fn()
-    bus.subscribe("lote", () => {
-      throw new Error("conexão quebrada")
+    bus.subscribe("lot", () => {
+      throw new Error("broken connection")
     })
-    bus.subscribe("lote", healthy)
+    bus.subscribe("lot", healthy)
 
-    expect(() => bus.publish("lote", cancelled)).not.toThrow()
+    expect(() => bus.publish("lot", cancelled)).not.toThrow()
     expect(healthy).toHaveBeenCalledTimes(1)
   })
 
-  it("quem assina durante a publicação só recebe o próximo evento", () => {
+  it("a subscriber added during publishing only gets the next event", () => {
     const bus = createLotEvents()
     const late = vi.fn()
-    bus.subscribe("lote", () => {
-      bus.subscribe("lote", late)
+    bus.subscribe("lot", () => {
+      bus.subscribe("lot", late)
     })
 
-    bus.publish("lote", cancelled)
+    bus.publish("lot", cancelled)
     expect(late).not.toHaveBeenCalled()
 
-    bus.publish("lote", cancelled)
+    bus.publish("lot", cancelled)
     expect(late).toHaveBeenCalledTimes(1)
   })
 
-  it("publicar num lote sem assinantes não faz nada", () => {
+  it("publishing to a lot with no subscribers does nothing", () => {
     const bus = createLotEvents()
-    expect(() => bus.publish("ninguem", cancelled)).not.toThrow()
-    expect(bus.count("ninguem")).toBe(0)
+    expect(() => bus.publish("nobody", cancelled)).not.toThrow()
+    expect(bus.count("nobody")).toBe(0)
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-// Horário atual em ms, atualizado a cada intervalo. Pode passar null para não atualizar
+// Current time in ms, refreshed every interval. Pass null to stop updating
 export function useNow(intervalMs: number | null) {
   const [now, setNow] = useState(() => Date.now())
 

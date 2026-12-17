@@ -20,7 +20,7 @@ import { LotInfo } from "../components/room/LotInfo"
 import classes from "../components/room/LotRoom.module.css"
 import { useLotRoom } from "../components/room/useLotRoom"
 
-export const Route = createFileRoute("/lotes/$id")({ component: LotRoom })
+export const Route = createFileRoute("/lots/$id")({ component: LotRoom })
 
 function RoomSkeleton() {
   return (
@@ -59,7 +59,7 @@ function LotRoom() {
       <RouterAnchor to="/" size="sm" c="dimmed">
         <Group gap={4}>
           <IconArrowLeft size={14} />
-          Voltar para a vitrine
+          Back to the catalog
         </Group>
       </RouterAnchor>
 
@@ -84,17 +84,13 @@ function LotRoom() {
             <BidPanel lot={lot} now={now} user={user} />
             <Stack gap="xs">
               <Group justify="space-between" align="baseline">
-                <Title order={3}>Histórico de lances</Title>
-                <RouterAnchor
-                  to="/lotes/$id/auditoria"
-                  params={{ id }}
-                  size="sm"
-                >
-                  Auditar histórico
+                <Title order={3}>Bid history</Title>
+                <RouterAnchor to="/lots/$id/audit" params={{ id }} size="sm">
+                  Audit history
                 </RouterAnchor>
               </Group>
               <Text size="sm" c="dimmed">
-                Os licitantes aparecem por um código que muda a cada lote.
+                Bidders appear under a code that changes for each lot.
               </Text>
               <BidHistory
                 bids={lot.bids}

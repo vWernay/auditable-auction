@@ -1,14 +1,14 @@
 import { Paper, SimpleGrid, Text } from "@mantine/core"
 import type { ReactNode } from "react"
 import type { GetApiLotsId200 } from "../../api/generated/api"
-import { rarityLabel } from "../../lib/format"
+import { formatCents, rarityLabel } from "../../lib/format"
 
-const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" })
+const date = new Intl.DateTimeFormat("en-US", { dateStyle: "long" })
 
 function usd(value: string) {
   const number = Number(value)
   if (Number.isNaN(number)) return null
-  return `US$ ${number.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+  return formatCents(Math.round(number * 100))
 }
 
 function Item({ label, children }: { label: string; children: ReactNode }) {
@@ -22,7 +22,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-// Atributos da carta, copiados do Scryfall na criação do lote
+// Card attributes, copied from Scryfall when the lot is created
 export function LotInfo({
   attributes,
 }: {
@@ -33,18 +33,18 @@ export function LotInfo({
   return (
     <Paper p="md">
       <SimpleGrid cols={2} spacing="sm">
-        {attributes.set && <Item label="Coleção">{attributes.set}</Item>}
+        {attributes.set && <Item label="Set">{attributes.set}</Item>}
         {attributes.rarity && (
-          <Item label="Raridade">{rarityLabel(attributes.rarity)}</Item>
+          <Item label="Rarity">{rarityLabel(attributes.rarity)}</Item>
         )}
-        {attributes.artist && <Item label="Artista">{attributes.artist}</Item>}
+        {attributes.artist && <Item label="Artist">{attributes.artist}</Item>}
         {attributes.releasedAt && (
-          <Item label="Lançamento">
+          <Item label="Released">
             {date.format(new Date(`${attributes.releasedAt}T00:00:00`))}
           </Item>
         )}
-        {attributes.typeLine && <Item label="Tipo">{attributes.typeLine}</Item>}
-        {reference && <Item label="Preço de referência">{reference}</Item>}
+        {attributes.typeLine && <Item label="Type">{attributes.typeLine}</Item>}
+        {reference && <Item label="Reference price">{reference}</Item>}
       </SimpleGrid>
     </Paper>
   )

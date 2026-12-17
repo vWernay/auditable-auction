@@ -19,23 +19,23 @@ export function startSettlementWorker(options: Options) {
         if (result.outcome === "tampered") {
           logger.warn(
             { lotId: result.lotId },
-            "lote com cadeia adulterada, não liquidado",
+            "lot with a tampered chain, not settled",
           )
         } else if (result.outcome === "failed") {
           logger.error(
             { lotId: result.lotId, err: result.error },
-            "falha ao liquidar lote",
+            "failed to settle lot",
           )
         }
       }
       onSettled?.(results)
     } catch (err) {
-      logger.error({ err }, "falha no worker de liquidação")
+      logger.error({ err }, "settlement worker failed")
     }
   }
 
   const timer = setInterval(() => {
-    // Um ciclo lento não vai empilhar outro por cima
+    // A slow cycle won't stack another one on top
     if (running) return
     running = tick().finally(() => {
       running = null

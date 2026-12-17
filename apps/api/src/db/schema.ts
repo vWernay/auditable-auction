@@ -51,8 +51,8 @@ export const users = pgTable(
   (t) => [check("users_balance_non_negative", sql`${t.balanceCents} >= 0`)],
 )
 
-// Extrato: só de inserção (um trigger recusa UPDATE e DELETE).
-// A soma de amount_cents de um usuário tem que ser igual a users.balance_cents.
+// Ledger: append-only (a trigger rejects UPDATE and DELETE).
+// A user's amount_cents must add up to users.balance_cents.
 export const walletEntries = pgTable(
   "wallet_entries",
   {
@@ -61,10 +61,10 @@ export const walletEntries = pgTable(
       .notNull()
       .references(() => users.id),
     kind: walletEntryKind("kind").notNull(),
-    // com sinal: entra (+) ou sai (-)
+    // signed: money in (+) or out (-)
     amountCents: cents("amount_cents").notNull(),
     balanceAfterCents: cents("balance_after_cents").notNull(),
-    // sem chave estrangeira: o extrato não pode depender de o lote continuar existindo
+    // no foreign key: the ledger must not depend on the lot still existing
     lotId: uuid("lot_id"),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
@@ -87,7 +87,7 @@ export const walletEntries = pgTable(
 export const sessions = pgTable(
   "sessions",
   {
-    // hash SHA-256 do token que vai no cookie
+    // SHA-256 hash of the token stored in the cookie
     id: text("id").primaryKey(),
     userId: uuid("user_id")
       .notNull()
@@ -119,8 +119,8 @@ export const lots = pgTable(
     leaderId: uuid("leader_id").references(() => users.id),
     bidCount: integer("bid_count").notNull().default(0),
     headMac: text("head_mac").notNull(),
-    // Versão da fórmula da cadeia. 1 = lotes anteriores à v2 (padrão do banco);
-    // a aplicação grava 2 nos lotes novos
+    // Version of the chain formula. 1 = lots from before v2 (database default);
+    // the application writes 2 on new lots
     chainVersion: integer("chain_version").notNull().default(1),
     cancelledAt: timestamptz("cancelled_at"),
     settledAt: timestamptz("settled_at"),
@@ -132,21 +132,21 @@ export const lots = pgTable(
     check("lots_schedule_valid", sql`${t.endsAt} > ${t.startsAt}`),
     index("lots_schedule_idx").on(t.startsAt, t.endsAt),
     index("lots_leader_idx").on(t.leaderId),
-    // painel do leiloeiro: lotes dele, do mais novo para o mais antigo.
-    // "desc" puro (nulls first) para casar com o ORDER BY da consulta
+    // auctioneer dashboard: their lots, newest first.
+    // plain "desc" (nulls first) to match the query's ORDER BY
     index("lots_auctioneer_created_idx").on(
       t.auctioneerId,
       sql`${t.createdAt} desc`,
       t.id,
     ),
-    // vitrine: ordenação sem filtro e por fim (ao vivo e encerrados); nunca lista cancelados
+    // catalog: ordering without a filter and by end time (live and ended); never lists cancelled lots
     index("lots_showcase_created_idx")
       .on(sql`${t.createdAt} desc`, t.id)
       .where(sql`${t.cancelledAt} is null`),
     index("lots_showcase_ends_idx")
       .on(t.endsAt, t.id)
       .where(sql`${t.cancelledAt} is null`),
-    // busca da vitrine (ILIKE '%texto%'), com pg_trgm
+    // catalog search (ILIKE '%text%'), with pg_trgm
     index("lots_title_trgm_idx").using("gin", sql`${t.title} gin_trgm_ops`),
     index("lots_set_trgm_idx").using(
       "gin",
@@ -171,13 +171,13 @@ export const bids = pgTable(
     seq: integer("seq").notNull(),
     amountCents: cents("amount_cents").notNull(),
     createdAt: timestamptz("created_at").notNull(),
-    // fim do lote depois deste lance (cadeia v2); nulo nos lotes v1
+    // the lot's end time after this bid (chain v2); null on v1 lots
     endsAtAfter: timestamptz("ends_at_after"),
     mac: text("mac").notNull(),
   },
   (t) => [
     unique("bids_lot_seq_unique").on(t.lotId, t.seq),
-    // "Meus arremates": lotes em que o usuário deu lance
+    // "My bids": lots the user has bid on
     index("bids_bidder_lot_idx").on(t.bidderId, t.lotId),
   ],
 )

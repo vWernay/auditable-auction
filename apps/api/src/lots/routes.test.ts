@@ -76,7 +76,7 @@ function stubScryfall() {
 }
 
 let cardCounter = 0
-// Cada teste usa um id novo, porque o cliente do Scryfall guarda cache.
+// Each test uses a new id, because the Scryfall client caches results.
 const newCardId = () =>
   `00000000-0000-4000-8000-${String(++cardCounter).padStart(12, "0")}`
 
@@ -98,13 +98,13 @@ const getJson = async (url: string, cookies?: Cookies) =>
   app.inject({ method: "GET", url, cookies })
 
 describe("POST /api/lots", () => {
-  it("exige login de leiloeiro", async () => {
+  it("requires an auctioneer login", async () => {
     expect((await postLot(undefined, createBody())).statusCode).toBe(401)
     const { cookies } = await signUp("bidder")
     expect((await postLot(cookies, createBody())).statusCode).toBe(403)
   })
 
-  it("cria o lote com uma cópia da carta", async () => {
+  it("creates the lot with a copy of the card", async () => {
     stubScryfall()
     const { id, cookies } = await signUp("auctioneer")
     const body = createBody()
@@ -133,7 +133,7 @@ describe("POST /api/lots", () => {
     expect(saved.originalEndsAt).toEqual(saved.endsAt)
   })
 
-  it("grava um head_mac inicial que a auditoria aceita", async () => {
+  it("stores an initial head_mac that the audit accepts", async () => {
     stubScryfall()
     const { cookies } = await signUp("auctioneer")
     await postLot(cookies, createBody())
@@ -142,7 +142,7 @@ describe("POST /api/lots", () => {
     expect(chain.verify(saved, []).verdict).toBe("intact")
   })
 
-  it("aceita começar agora, com pequena tolerância", async () => {
+  it("accepts starting now, with a small tolerance", async () => {
     stubScryfall()
     const { cookies } = await signUp("auctioneer")
     const response = await postLot(
@@ -153,7 +153,7 @@ describe("POST /api/lots", () => {
     expect(response.json().status).toBe("live")
   })
 
-  it("recusa início no passado e fim antes do início, sem chamar o Scryfall", async () => {
+  it("rejects a start in the past and an end before the start, without calling Scryfall", async () => {
     const fetchMock = stubScryfall()
     const { cookies } = await signUp("auctioneer")
 
@@ -185,19 +185,19 @@ describe("POST /api/lots", () => {
   })
 
   it.each([
-    ["lance inicial zero", { startingBidCents: 0 }],
-    ["incremento negativo", { minIncrementCents: -1 }],
-    ["lance decimal", { startingBidCents: 10.5 }],
-    ["data sem formato ISO", { startsAt: "amanhã" }],
-    ["carta vazia", { scryfallId: "" }],
-  ])("valida o corpo: %s", async (_name, override) => {
+    ["zero starting bid", { startingBidCents: 0 }],
+    ["negative increment", { minIncrementCents: -1 }],
+    ["decimal bid", { startingBidCents: 10.5 }],
+    ["date not in ISO format", { startsAt: "tomorrow" }],
+    ["empty card", { scryfallId: "" }],
+  ])("validates the body: %s", async (_name, override) => {
     const { cookies } = await signUp("auctioneer")
     const response = await postLot(cookies, createBody(override))
     expect(response.statusCode).toBe(400)
     expect(response.json().error.code).toBe("VALIDATION_ERROR")
   })
 
-  it("responde 503 e não cria nada quando o Scryfall está fora do ar", async () => {
+  it("answers 503 and creates nothing when Scryfall is down", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -212,7 +212,7 @@ describe("POST /api/lots", () => {
     expect(await db.select().from(lots)).toHaveLength(0)
   })
 
-  it("responde 404 para carta que não existe", async () => {
+  it("answers 404 for a card that does not exist", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({}, { status: 404 })),
@@ -222,7 +222,7 @@ describe("POST /api/lots", () => {
     expect(response.statusCode).toBe(404)
   })
 
-  it("vitrine, sala e lance continuam funcionando com o Scryfall fora do ar", async () => {
+  it("catalog, lot page and bidding keep working when Scryfall is down", async () => {
     stubScryfall()
     const { cookies } = await signUp("auctioneer")
     const created = await postLot(
@@ -262,32 +262,28 @@ describe("GET /api/lots", () => {
     return { auctioneer, lot }
   }
 
-  it("é público e separa ao vivo, agendados e encerrados", async () => {
+  it("is public and separates live, scheduled and ended", async () => {
     const { lot } = await seed()
-    await lot("Ao vivo", live())
-    await lot("Agendado", scheduled())
-    await lot("Encerrado", ended())
+    await lot("Live", live())
+    await lot("Scheduled", scheduled())
+    await lot("Ended", ended())
 
     const titles = async (status?: string) =>
       (await getJson(`/api/lots${status ? `?status=${status}` : ""}`))
         .json()
         .items.map((i: { title: string }) => i.title)
 
-    expect(await titles("live")).toEqual(["Ao vivo"])
-    expect(await titles("scheduled")).toEqual(["Agendado"])
-    expect(await titles("ended")).toEqual(["Encerrado"])
-    expect((await titles()).sort()).toEqual([
-      "Agendado",
-      "Ao vivo",
-      "Encerrado",
-    ])
+    expect(await titles("live")).toEqual(["Live"])
+    expect(await titles("scheduled")).toEqual(["Scheduled"])
+    expect(await titles("ended")).toEqual(["Ended"])
+    expect((await titles()).sort()).toEqual(["Ended", "Live", "Scheduled"])
   })
 
-  it("nunca mostra lotes cancelados", async () => {
+  it("never shows cancelled lots", async () => {
     const { lot } = await seed()
-    await lot("Cancelado ao vivo", live(), { cancelledAt: NOW() })
-    await lot("Cancelado agendado", scheduled(), { cancelledAt: NOW() })
-    await lot("Cancelado encerrado", ended(), { cancelledAt: NOW() })
+    await lot("Cancelled live", live(), { cancelledAt: NOW() })
+    await lot("Cancelled scheduled", scheduled(), { cancelledAt: NOW() })
+    await lot("Cancelled ended", ended(), { cancelledAt: NOW() })
     await lot("Normal", live())
 
     for (const status of [
@@ -298,7 +294,7 @@ describe("GET /api/lots", () => {
     ]) {
       const items = (await getJson(`/api/lots${status}`)).json().items
       expect(items.map((i: { title: string }) => i.title)).not.toContain(
-        "Cancelado ao vivo",
+        "Cancelled live",
       )
       expect(
         items.every((i: { status: string }) => i.status !== "cancelled"),
@@ -306,31 +302,31 @@ describe("GET /api/lots", () => {
     }
   })
 
-  it("ordena ao vivo pelo fim mais próximo e encerrados pelo mais recente", async () => {
+  it("orders live by the nearest end and ended by the most recent", async () => {
     const { lot } = await seed()
-    await lot("Termina depois", live({ endsAt: addMs(NOW(), hours(3)) }))
-    await lot("Termina antes", live({ endsAt: addMs(NOW(), minutes(10)) }))
+    await lot("Ends later", live({ endsAt: addMs(NOW(), hours(3)) }))
+    await lot("Ends earlier", live({ endsAt: addMs(NOW(), minutes(10)) }))
     await lot(
-      "Encerrou antes",
+      "Ended earlier",
       ended({
         startsAt: addMs(NOW(), -hours(6)),
         endsAt: addMs(NOW(), -hours(5)),
       }),
     )
-    await lot("Encerrou depois", ended({ endsAt: addMs(NOW(), -minutes(5)) }))
+    await lot("Ended later", ended({ endsAt: addMs(NOW(), -minutes(5)) }))
 
     const titles = async (status: string) =>
       (await getJson(`/api/lots?status=${status}`))
         .json()
         .items.map((i: { title: string }) => i.title)
-    expect(await titles("live")).toEqual(["Termina antes", "Termina depois"])
-    expect(await titles("ended")).toEqual(["Encerrou depois", "Encerrou antes"])
+    expect(await titles("live")).toEqual(["Ends earlier", "Ends later"])
+    expect(await titles("ended")).toEqual(["Ended later", "Ended earlier"])
   })
 
-  it("pagina e informa o total", async () => {
+  it("paginates and reports the total", async () => {
     const { lot } = await seed()
     for (const n of [1, 2, 3])
-      await lot(`Lote ${n}`, live({ endsAt: addMs(NOW(), hours(n)) }))
+      await lot(`Lot ${n}`, live({ endsAt: addMs(NOW(), hours(n)) }))
 
     const first = (await getJson("/api/lots?status=live&limit=2")).json()
     expect(first.total).toBe(3)
@@ -339,11 +335,11 @@ describe("GET /api/lots", () => {
       await getJson("/api/lots?status=live&limit=2&offset=2")
     ).json()
     expect(second.items.map((i: { title: string }) => i.title)).toEqual([
-      "Lote 3",
+      "Lot 3",
     ])
   })
 
-  it("busca por título e por coleção, sem diferenciar maiúsculas", async () => {
+  it("searches by title and by set, case-insensitive", async () => {
     const { lot } = await seed()
     await lot("Lightning Bolt", live(), { attributes: { set: "Alpha" } })
     await lot("Black Lotus", live(), { attributes: { set: "Beta" } })
@@ -355,13 +351,13 @@ describe("GET /api/lots", () => {
     expect(await titles("bolt")).toEqual(["Lightning Bolt"])
     expect(await titles("LOTUS")).toEqual(["Black Lotus"])
     expect(await titles("beta")).toEqual(["Black Lotus"])
-    expect(await titles("inexistente")).toEqual([])
+    expect(await titles("nonexistent")).toEqual([])
   })
 
-  it("trata % e _ da busca como texto comum", async () => {
+  it("treats % and _ in the search as plain text", async () => {
     const { lot } = await seed()
     await lot("100% Bolt", live())
-    await lot("Outro", live())
+    await lot("Other", live())
 
     const count = async (q: string) =>
       (await getJson(`/api/lots?q=${encodeURIComponent(q)}`)).json().total
@@ -370,8 +366,8 @@ describe("GET /api/lots", () => {
     expect(await count("_")).toBe(0)
   })
 
-  it("valida os parâmetros", async () => {
-    expect((await getJson("/api/lots?status=nada")).statusCode).toBe(400)
+  it("validates the parameters", async () => {
+    expect((await getJson("/api/lots?status=bogus")).statusCode).toBe(400)
     expect((await getJson("/api/lots?limit=0")).statusCode).toBe(400)
     expect((await getJson("/api/lots?limit=101")).statusCode).toBe(400)
     expect((await getJson("/api/lots?offset=-1")).statusCode).toBe(400)
@@ -379,12 +375,12 @@ describe("GET /api/lots", () => {
 })
 
 describe("GET /api/lots/:id", () => {
-  it("é público e traz os lances só com pseudônimo", async () => {
+  it("is public and shows bids only by pseudonym", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id, live())
     const bidder = await createUser({
-      name: "Fulano Secreto",
-      email: "fulano.secreto@teste.com",
+      name: "John Secret",
+      email: "john.secret@example.com",
       balanceCents: 100_000,
     })
     await placeBid({ lotId: lot.id, bidderId: bidder.id, amountCents: 10_000 })
@@ -410,12 +406,12 @@ describe("GET /api/lots/:id", () => {
     expect(Date.parse(body.serverNow)).toBeGreaterThan(Date.now() - 5_000)
 
     const raw = response.body
-    expect(raw).not.toContain("Fulano")
-    expect(raw).not.toContain("fulano.secreto")
+    expect(raw).not.toContain("John")
+    expect(raw).not.toContain("john.secret")
     expect(raw).not.toContain(bidder.id)
   })
 
-  it("devolve o pseudônimo de quem está logado", async () => {
+  it("returns the pseudonym of whoever is logged in", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id, live())
     const { id, cookies } = await signUp("bidder")
@@ -424,15 +420,15 @@ describe("GET /api/lots/:id", () => {
     expect(body.myPseudonym).toBe(chain.pseudonym(lot.id, id))
   })
 
-  it("ignora um cookie inválido em vez de recusar", async () => {
+  it("ignores an invalid cookie instead of rejecting it", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id, live())
-    const response = await getJson(`/api/lots/${lot.id}`, { token: "lixo" })
+    const response = await getJson(`/api/lots/${lot.id}`, { token: "garbage" })
     expect(response.statusCode).toBe(200)
     expect(response.json().myPseudonym).toBeNull()
   })
 
-  it("mostra o lote cancelado como cancelado", async () => {
+  it("shows the cancelled lot as cancelled", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const lot = await createLot(auctioneer.id, {
       ...live(),
@@ -443,13 +439,13 @@ describe("GET /api/lots/:id", () => {
     expect(response.json().status).toBe("cancelled")
   })
 
-  it("responde 404 e 400", async () => {
+  it("answers 404 and 400", async () => {
     const missing = await getJson(
       "/api/lots/00000000-0000-4000-8000-000000000000",
     )
     expect(missing.statusCode).toBe(404)
     expect(missing.json().error.code).toBe("NOT_FOUND")
-    expect((await getJson("/api/lots/nao-e-uuid")).statusCode).toBe(400)
+    expect((await getJson("/api/lots/not-a-uuid")).statusCode).toBe(400)
   })
 })
 
@@ -457,7 +453,7 @@ describe("POST /api/lots/:id/cancel", () => {
   const cancel = (id: string, cookies?: Cookies) =>
     app.inject({ method: "POST", url: `/api/lots/${id}/cancel`, cookies })
 
-  it("cancela um lote sem lances e ele some da vitrine", async () => {
+  it("cancels a lot with no bids and it disappears from the catalog", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const lot = await createLot(id, live())
 
@@ -467,7 +463,7 @@ describe("POST /api/lots/:id/cancel", () => {
     expect((await getJson("/api/lots?status=live")).json().total).toBe(0)
   })
 
-  it("depois de cancelado, o lote recusa lances", async () => {
+  it("once cancelled, the lot rejects bids", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const lot = await createLot(id, live())
     await cancel(lot.id, cookies)
@@ -478,7 +474,7 @@ describe("POST /api/lots/:id/cancel", () => {
     ).rejects.toMatchObject({ code: "LOT_CANCELLED" })
   })
 
-  it("é idempotente", async () => {
+  it("is idempotent", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const lot = await createLot(id, live())
     await cancel(lot.id, cookies)
@@ -487,7 +483,7 @@ describe("POST /api/lots/:id/cancel", () => {
     expect(again.json().status).toBe("cancelled")
   })
 
-  it("com lances, exige confirmação e a mensagem diz quantos", async () => {
+  it("with bids, requires confirmation and the message says how many", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const lot = await createLot(id, live())
     const bidder = await createUser({ balanceCents: 50_000 })
@@ -496,12 +492,12 @@ describe("POST /api/lots/:id/cancel", () => {
     const response = await cancel(lot.id, cookies)
     expect(response.statusCode).toBe(409)
     expect(response.json().error.code).toBe("LOT_HAS_BIDS")
-    expect(response.json().error.message).toContain("1 lance.")
+    expect(response.json().error.message).toContain("1 bid.")
     const [saved] = await db.select().from(lots).where(eq(lots.id, lot.id))
     expect(saved.cancelledAt).toBeNull()
   })
 
-  describe("com lances e confirmação", () => {
+  describe("with bids and confirmation", () => {
     const cancelConfirmed = (id: string, cookies: Cookies) =>
       app.inject({
         method: "POST",
@@ -510,7 +506,7 @@ describe("POST /api/lots/:id/cancel", () => {
         payload: { confirmBids: true },
       })
 
-    // Ana lidera o lote com R$ 150,00 e tem R$ 500,00 de saldo
+    // Ana leads the lot with $150.00 and has a $500.00 balance
     async function setup() {
       const { id, cookies } = await signUp("auctioneer")
       const lot = await createLot(id, live())
@@ -526,7 +522,7 @@ describe("POST /api/lots/:id/cancel", () => {
     const wallet = async (cookies: Cookies) =>
       (await getJson("/api/wallet", cookies)).json()
 
-    it("cancela e libera o valor reservado, sem mexer no saldo", async () => {
+    it("cancels and releases the committed amount, without touching the balance", async () => {
       const { lot, cookies, ana } = await setup()
       expect((await wallet(ana.cookies)).committedCents).toBe(15_000)
 
@@ -541,7 +537,7 @@ describe("POST /api/lots/:id/cancel", () => {
       })
     })
 
-    it("o lote cancelado recusa lances e não é liquidado", async () => {
+    it("the cancelled lot rejects bids and is not settled", async () => {
       const { lot, cookies, ana } = await setup()
       await cancelConfirmed(lot.id, cookies)
 
@@ -558,7 +554,7 @@ describe("POST /api/lots/:id/cancel", () => {
       expect(await db.select().from(receipts)).toHaveLength(0)
     })
 
-    it("o histórico de lances continua auditável", async () => {
+    it("the bid history is still auditable", async () => {
       const { lot, cookies } = await setup()
       await cancelConfirmed(lot.id, cookies)
 
@@ -571,15 +567,15 @@ describe("POST /api/lots/:id/cancel", () => {
       expect(audit.json().bids).toHaveLength(1)
     })
 
-    it("outro leiloeiro não consegue cancelar", async () => {
+    it("another auctioneer cannot cancel", async () => {
       const { lot } = await setup()
-      const other = await signUp("auctioneer", "outro@teste.com")
+      const other = await signUp("auctioneer", "other@example.com")
       const response = await cancelConfirmed(lot.id, other.cookies)
       expect(response.statusCode).toBe(403)
     })
   })
 
-  it("recusa lote já liquidado", async () => {
+  it("rejects an already settled lot", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const lot = await createLot(id, { ...ended(), settledAt: NOW() })
     const response = await cancel(lot.id, cookies)
@@ -587,11 +583,11 @@ describe("POST /api/lots/:id/cancel", () => {
     expect(response.json().error.code).toBe("LOT_ALREADY_SETTLED")
   })
 
-  it("só o dono cancela", async () => {
+  it("only the owner cancels", async () => {
     const owner = await createUser({ role: "auctioneer" })
     const lot = await createLot(owner.id, live())
 
-    const other = await signUp("auctioneer", "outro@teste.com")
+    const other = await signUp("auctioneer", "other@example.com")
     const forbidden = await cancel(lot.id, other.cookies)
     expect(forbidden.statusCode).toBe(403)
     expect(forbidden.json().error.code).toBe("FORBIDDEN")
@@ -601,7 +597,7 @@ describe("POST /api/lots/:id/cancel", () => {
     expect((await cancel(lot.id)).statusCode).toBe(401)
   })
 
-  it("responde 404 para lote inexistente", async () => {
+  it("answers 404 for a lot that does not exist", async () => {
     const { cookies } = await signUp("auctioneer")
     const response = await cancel(
       "00000000-0000-4000-8000-000000000000",
@@ -610,7 +606,7 @@ describe("POST /api/lots/:id/cancel", () => {
     expect(response.statusCode).toBe(404)
   })
 
-  it("cancelamento e lance simultâneos: só um dos dois vale", async () => {
+  it("simultaneous cancellation and bid: only one of the two wins", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const bidder = await createUser({ balanceCents: 50_000 })
 
@@ -638,46 +634,46 @@ describe("GET /api/auctioneer/lots", () => {
   const listMine = (cookies?: Cookies) =>
     app.inject({ method: "GET", url: "/api/auctioneer/lots", cookies })
 
-  it("exige login de leiloeiro", async () => {
+  it("requires an auctioneer login", async () => {
     expect((await listMine()).statusCode).toBe(401)
     const { cookies } = await signUp("bidder")
     expect((await listMine(cookies)).statusCode).toBe(403)
   })
 
-  it("lista só os lotes dele, inclusive cancelados", async () => {
+  it("lists only their own lots, including cancelled ones", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const other = await createUser({ role: "auctioneer" })
-    await createLot(id, { title: "Meu normal", ...live() })
+    await createLot(id, { title: "My normal", ...live() })
     await createLot(id, {
-      title: "Meu cancelado",
+      title: "My cancelled",
       ...live(),
       cancelledAt: NOW(),
     })
-    await createLot(other.id, { title: "De outro", ...live() })
+    await createLot(other.id, { title: "Someone else's", ...live() })
 
     const body = (await listMine(cookies)).json()
     const titles = body.lots.map((l: { title: string }) => l.title).sort()
-    expect(titles).toEqual(["Meu cancelado", "Meu normal"])
+    expect(titles).toEqual(["My cancelled", "My normal"])
     const cancelled = body.lots.find(
-      (l: { title: string }) => l.title === "Meu cancelado",
+      (l: { title: string }) => l.title === "My cancelled",
     )
     expect(cancelled.status).toBe("cancelled")
   })
 
-  it("mostra o resultado de cada lote encerrado e o total recebido", async () => {
+  it("shows the result of each ended lot and the total received", async () => {
     const { id, cookies } = await signUp("auctioneer")
     const other = await createUser({ role: "auctioneer" })
     const winner = await createUser({ balanceCents: 100_000 })
 
     const sold = await createLot(id, {
-      title: "Vendido",
+      title: "Sold",
       ...ended(),
       bidCount: 2,
       settledAt: NOW(),
     })
-    await createLot(id, { title: "Sem lances", ...ended() })
-    await createLot(id, { title: "Aguardando", ...ended(), bidCount: 1 })
-    await createLot(id, { title: "Ao vivo", ...live() })
+    await createLot(id, { title: "No bids", ...ended() })
+    await createLot(id, { title: "Waiting", ...ended(), bidCount: 1 })
+    await createLot(id, { title: "Live", ...live() })
     const foreign = await createLot(other.id, {
       ...ended(),
       bidCount: 1,
@@ -703,22 +699,22 @@ describe("GET /api/auctioneer/lots", () => {
     const result = (title: string) =>
       body.lots.find((l: { title: string }) => l.title === title).result
 
-    expect(result("Vendido")).toEqual({
+    expect(result("Sold")).toEqual({
       outcome: "sold",
       finalAmountCents: 25_000,
       receiptId: expect.any(String),
     })
-    expect(result("Sem lances")).toEqual({
+    expect(result("No bids")).toEqual({
       outcome: "unsold",
       finalAmountCents: null,
       receiptId: null,
     })
-    expect(result("Aguardando").outcome).toBe("settling")
-    expect(result("Ao vivo").outcome).toBeNull()
+    expect(result("Waiting").outcome).toBe("settling")
+    expect(result("Live").outcome).toBeNull()
     expect(body.totalReceivedCents).toBe(25_000)
   })
 
-  it("começa com total zero", async () => {
+  it("starts with a zero total", async () => {
     const { cookies } = await signUp("auctioneer")
     expect((await listMine(cookies)).json()).toEqual({
       lots: [],
@@ -728,7 +724,7 @@ describe("GET /api/auctioneer/lots", () => {
     })
   })
 
-  describe("paginação", () => {
+  describe("pagination", () => {
     const page = (cookies: Cookies, query: string) =>
       app.inject({
         method: "GET",
@@ -736,13 +732,13 @@ describe("GET /api/auctioneer/lots", () => {
         cookies,
       })
 
-    // cinco lotes, do mais novo (Lote 5) ao mais antigo (Lote 1)
+    // five lots, from the newest (Lot 5) to the oldest (Lot 1)
     async function fiveLots(auctioneerId: string) {
       const lots = []
       for (let n = 1; n <= 5; n++) {
         lots.push(
           await createLot(auctioneerId, {
-            title: `Lote ${n}`,
+            title: `Lot ${n}`,
             ...live(),
             createdAt: addMs(NOW(), -hours(10 - n)),
           }),
@@ -753,22 +749,22 @@ describe("GET /api/auctioneer/lots", () => {
     const titles = (body: { lots: { title: string }[] }) =>
       body.lots.map((l) => l.title)
 
-    it("divide em páginas, do lote mais novo ao mais antigo", async () => {
+    it("splits into pages, from the newest lot to the oldest", async () => {
       const { id, cookies } = await signUp("auctioneer")
       await fiveLots(id)
 
       const first = (await page(cookies, "limit=2&offset=0")).json()
       const second = (await page(cookies, "limit=2&offset=2")).json()
       const third = (await page(cookies, "limit=2&offset=4")).json()
-      expect(titles(first)).toEqual(["Lote 5", "Lote 4"])
-      expect(titles(second)).toEqual(["Lote 3", "Lote 2"])
-      expect(titles(third)).toEqual(["Lote 1"])
+      expect(titles(first)).toEqual(["Lot 5", "Lot 4"])
+      expect(titles(second)).toEqual(["Lot 3", "Lot 2"])
+      expect(titles(third)).toEqual(["Lot 1"])
       expect(first.total).toBe(5)
       expect(third.total).toBe(5)
       expect((await page(cookies, "limit=2&offset=10")).json().lots).toEqual([])
     })
 
-    it("sem parâmetros devolve a primeira página de 20", async () => {
+    it("with no parameters returns the first page of 20", async () => {
       const { id, cookies } = await signUp("auctioneer")
       for (let n = 0; n < 22; n++) {
         await createLot(id, { ...live(), createdAt: addMs(NOW(), -n) })
@@ -778,12 +774,12 @@ describe("GET /api/auctioneer/lots", () => {
       expect(body.total).toBe(22)
     })
 
-    it("os totais e as contagens valem para todos os lotes, não só para a página", async () => {
+    it("totals and counts cover all lots, not just the page", async () => {
       const { id, cookies } = await signUp("auctioneer")
       const winner = await createUser({ balanceCents: 100_000 })
-      // o lote vendido é o mais antigo, então fica fora da primeira página
+      // the sold lot is the oldest, so it falls outside the first page
       const sold = await createLot(id, {
-        title: "Vendido",
+        title: "Sold",
         ...ended(),
         bidCount: 1,
         settledAt: NOW(),
@@ -813,7 +809,7 @@ describe("GET /api/auctioneer/lots", () => {
       expect(body.totalReceivedCents).toBe(30_000)
     })
 
-    it("recusa limit e offset fora da faixa", async () => {
+    it("rejects limit and offset out of range", async () => {
       const { cookies } = await signUp("auctioneer")
       for (const query of ["limit=0", "limit=101", "offset=-1", "limit=x"]) {
         expect((await page(cookies, query)).statusCode).toBe(400)

@@ -10,7 +10,7 @@ import { useNow } from "../../lib/useNow"
 
 type Cached = { data: GetApiLotsId200; status: number; headers: Headers }
 
-// Intervalo da releitura de segurança, igual ao do ping do servidor
+// Safety refetch interval, same as the server ping
 const SAFETY_REFETCH_MS = 20_000
 
 export type RoomBid = {
@@ -22,8 +22,8 @@ export type RoomBid = {
   endsAt: string
 }
 
-// Aplica um lance ao cache. Vale para o evento do SSE e para a resposta do
-// próprio lance, então ignora o que já foi aplicado (mesmo seq)
+// Applies a bid to the cache. Used for the SSE event and for the bid
+// response itself, so it ignores what was already applied (same seq)
 export function applyBid(
   queryClient: QueryClient,
   lotId: string,
@@ -62,15 +62,15 @@ export function phaseOf(lot: GetApiLotsId200, now: number): Phase {
   return "ended"
 }
 
-// Consulta do lote, atualizada ao vivo pelo SSE, e o relógio do servidor
+// Lot query, updated live by SSE, plus the server clock
 export function useLotRoom(id: string, isBidder: boolean) {
   const queryClient = useQueryClient()
   const query = useGetApiLotsId(id, {
     query: {
       refetchOnWindowFocus: true,
-      // Rede de segurança: o SSE pode ficar mudo sem avisar (proxy, rede ruim),
-      // e o navegador não vê os pings. Reler o estado de tempos em tempos
-      // garante que nada fique para trás
+      // Safety net: SSE can go silent without warning (proxy, bad network),
+      // and the browser does not see the pings. Re-reading the state from
+      // time to time makes sure nothing is left behind
       refetchInterval: (q) => {
         const lot = q.state.data?.data
         if (!lot) return false
@@ -82,8 +82,8 @@ export function useLotRoom(id: string, isBidder: boolean) {
     },
   })
 
-  // O papel do usuário só é conhecido depois da sessão; um ref evita reabrir
-  // a conexão quando ele chega
+  // The user role is only known after the session loads; a ref avoids
+  // reopening the connection when it arrives
   const isBidderRef = useRef(isBidder)
   isBidderRef.current = isBidder
 
@@ -93,8 +93,8 @@ export function useLotRoom(id: string, isBidder: boolean) {
       queryClient.invalidateQueries({ queryKey: getGetApiWalletQueryKey() })
     const source = new EventSource(`/api/lots/${id}/events`)
 
-    // A cada conexão (inclusive reconexão) busca o estado de novo, para
-    // recuperar o que passou enquanto estava desconectado
+    // On every connection (including reconnects) fetch the state again, to
+    // recover what happened while disconnected
     source.addEventListener("open", () => {
       queryClient.invalidateQueries({ queryKey: lotKey })
     })
@@ -115,7 +115,7 @@ export function useLotRoom(id: string, isBidder: boolean) {
     return () => source.close()
   }, [id, queryClient])
 
-  // Diferença entre o relógio do servidor e o deste navegador
+  // Difference between the server clock and this browser clock
   const serverNow = query.data?.data.serverNow
   const [offset, setOffset] = useState(0)
   useEffect(() => {
@@ -125,12 +125,12 @@ export function useLotRoom(id: string, isBidder: boolean) {
   const now = useNow(500) + offset
   const lot = query.data?.data
 
-  // No instante em que o fim passa, busca o estado novo (o resultado ainda
-  // está vazio no cache) em vez de esperar o evento de liquidação
+  // The moment the end passes, fetch the new state (the result is still
+  // empty in the cache) instead of waiting for the settlement event
   const needsResult = lot
     ? phaseOf(lot, now) === "ended" && lot.result.outcome === null
     : false
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando passa a precisar do resultado
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the result starts being needed
   useEffect(() => {
     if (needsResult) query.refetch()
   }, [needsResult])

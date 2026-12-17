@@ -44,8 +44,8 @@ async function totalMoney() {
 const getLot = async (id: string) =>
   (await db.select().from(lots).where(eq(lots.id, id)))[0]
 
-describe("settleLot: lote com lances", () => {
-  it("debita o vencedor, credita o leiloeiro e emite o comprovante", async () => {
+describe("settleLot: lot with bids", () => {
+  it("debits the winner, credits the auctioneer and issues the receipt", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000, 10)
     await bid(lot.id, bruno.id, 12_000, 20)
@@ -72,7 +72,7 @@ describe("settleLot: lote com lances", () => {
     expect(saved.settledAt).toEqual(addMs(T0, minutes(61)))
   })
 
-  it("não cria nem destrói dinheiro", async () => {
+  it("neither creates nor destroys money", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
     const before = await totalMoney()
@@ -80,16 +80,16 @@ describe("settleLot: lote com lances", () => {
     expect(await totalMoney()).toBe(before)
   })
 
-  it("libera o comprometido: o saldo do vencedor cai, mas o disponível bate", async () => {
+  it("releases the committed amount: the winner's balance drops, but the available amount adds up", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
     await settleLot(lot.id, AFTER_END)
-    // sem lote em aberto, nada fica comprometido; o saldo já foi debitado
+    // with no open lot, nothing is committed; the balance was already debited
     expect(await committedCents(db, ana.id)).toBe(0)
     expect(await balance(ana.id)).toBe(90_000)
   })
 
-  it("liquida o mesmo lote só uma vez", async () => {
+  it("settles the same lot only once", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
 
@@ -101,7 +101,7 @@ describe("settleLot: lote com lances", () => {
     expect(await balance(auctioneer.id)).toBe(10_000)
   })
 
-  it("duas liquidações simultâneas do mesmo lote geram um só comprovante", async () => {
+  it("two simultaneous settlements of the same lot produce a single receipt", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
 
@@ -117,7 +117,7 @@ describe("settleLot: lote com lances", () => {
     expect(await balance(auctioneer.id)).toBe(10_000)
   })
 
-  it("pula o lote que outra transação está usando e liquida depois", async () => {
+  it("skips a lot another transaction is using and settles it later", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
 
@@ -130,7 +130,7 @@ describe("settleLot: lote com lances", () => {
     expect((await settleLot(lot.id, AFTER_END)).outcome).toBe("sold")
   })
 
-  it("dois workers simultâneos também liquidam cada lote uma vez", async () => {
+  it("two simultaneous workers also settle each lot once", async () => {
     for (const amount of [10_000, 11_000, 12_000]) {
       const lot = await createLot(auctioneer.id)
       await bid(lot.id, ana.id, amount)
@@ -142,7 +142,7 @@ describe("settleLot: lote com lances", () => {
     expect(await balance(auctioneer.id)).toBe(33_000)
   })
 
-  it("o mesmo vencedor em vários lotes paga cada um", async () => {
+  it("the same winner on several lots pays for each one", async () => {
     const lotA = await createLot(auctioneer.id)
     const lotB = await createLot(auctioneer.id)
     await bid(lotA.id, ana.id, 30_000)
@@ -154,8 +154,8 @@ describe("settleLot: lote com lances", () => {
   })
 })
 
-describe("settleLot: quando não liquida", () => {
-  it("lote sem lances fecha sem vencedor e sem comprovante", async () => {
+describe("settleLot: when it does not settle", () => {
+  it("a lot with no bids closes with no winner and no receipt", async () => {
     const lot = await createLot(auctioneer.id)
     const before = await totalMoney()
 
@@ -166,7 +166,7 @@ describe("settleLot: quando não liquida", () => {
     expect(await totalMoney()).toBe(before)
   })
 
-  it("não liquida antes do fim", async () => {
+  it("does not settle before the end", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
     const result = await settleLot(lot.id, inLot(minutes(59)))
@@ -174,16 +174,16 @@ describe("settleLot: quando não liquida", () => {
     expect((await getLot(lot.id)).settledAt).toBeNull()
   })
 
-  it("liquida no instante exato do fim", async () => {
+  it("settles at the exact end instant", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
     expect((await settleLot(lot.id, inLot(minutes(60)))).outcome).toBe("sold")
   })
 
-  it("respeita a prorrogação do anti-sniping", async () => {
+  it("respects the anti-sniping extension", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000, 59.5)
-    // fim original: 60min; depois do lance, o fim passa a 61min30s
+    // original end: 60min; after the bid, the end becomes 61min30s
     expect((await settleLot(lot.id, inLot(minutes(60)))).outcome).toBe(
       "skipped",
     )
@@ -193,18 +193,18 @@ describe("settleLot: quando não liquida", () => {
     expect((await settleLot(lot.id, inLot(minutes(61.6)))).outcome).toBe("sold")
   })
 
-  it("ignora lote cancelado", async () => {
+  it("ignores a cancelled lot", async () => {
     const lot = await createLot(auctioneer.id, { cancelledAt: T0 })
     expect((await settleLot(lot.id, AFTER_END)).outcome).toBe("skipped")
     expect((await getLot(lot.id)).settledAt).toBeNull()
   })
 
-  it("ignora lote que não existe", async () => {
+  it("ignores a lot that does not exist", async () => {
     const result = await settleLot("00000000-0000-4000-8000-000000000000")
     expect(result.outcome).toBe("skipped")
   })
 
-  it("não liquida lote com cadeia adulterada e não mexe em dinheiro", async () => {
+  it("does not settle a lot with a tampered chain and does not move money", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000, 10)
     await bid(lot.id, bruno.id, 12_000, 20)
@@ -219,7 +219,7 @@ describe("settleLot: quando não liquida", () => {
     expect(await balance(bruno.id)).toBe(100_000)
   })
 
-  it("lote adulterado não trava os outros", async () => {
+  it("a tampered lot does not block the others", async () => {
     const bad = await createLot(auctioneer.id, {
       endsAt: addMs(T0, minutes(30)),
     })
@@ -234,14 +234,14 @@ describe("settleLot: quando não liquida", () => {
     expect((await getLot(good.id)).settledAt).not.toBeNull()
   })
 
-  it("falha de um lote desfaz só aquele lote e os outros seguem", async () => {
+  it("a failure on one lot rolls back only that lot and the others carry on", async () => {
     const broken = await createLot(auctioneer.id, {
       endsAt: addMs(T0, minutes(30)),
     })
     const good = await createLot(auctioneer.id)
     await bid(broken.id, ana.id, 10_000)
     await bid(good.id, bruno.id, 10_000)
-    // saldo corrompido: o CHECK do banco impede ficar negativo
+    // corrupted balance: the database CHECK prevents it from going negative
     await db.update(users).set({ balanceCents: 1 }).where(eq(users.id, ana.id))
 
     const results = await settleDueLots(AFTER_END)
@@ -254,7 +254,7 @@ describe("settleLot: quando não liquida", () => {
 })
 
 describe("settleDueLots", () => {
-  it("só pega lotes vencidos, não liquidados e não cancelados", async () => {
+  it("only picks up due lots that are not settled and not cancelled", async () => {
     const due = await createLot(auctioneer.id)
     await createLot(auctioneer.id, { endsAt: addMs(T0, minutes(120)) })
     await createLot(auctioneer.id, { cancelledAt: T0 })
@@ -265,8 +265,8 @@ describe("settleDueLots", () => {
   })
 })
 
-describe("lance depois da liquidação", () => {
-  it("é recusado mesmo que o relógio do lance ainda esteja dentro da janela", async () => {
+describe("bid after settlement", () => {
+  it("is rejected even if the bid clock is still inside the window", async () => {
     const lot = await createLot(auctioneer.id)
     await bid(lot.id, ana.id, 10_000)
     await settleLot(lot.id, AFTER_END)

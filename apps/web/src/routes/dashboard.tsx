@@ -11,7 +11,7 @@ import { NewLotForm } from "../components/auctioneer/NewLotForm"
 import { PageHeader } from "../components/PageHeader"
 import { Ledger } from "../components/wallet/Ledger"
 
-export const Route = createFileRoute("/painel")({
+export const Route = createFileRoute("/dashboard")({
   beforeLoad: requireRole("auctioneer"),
   component: AuctioneerPanel,
 })
@@ -22,12 +22,12 @@ function AuctioneerPanel() {
   return (
     <Stack gap="xl">
       <PageHeader
-        title="Painel do leiloeiro"
-        description="Crie lotes a partir de cartas do Scryfall e acompanhe os resultados."
+        title="Auctioneer dashboard"
+        description="Create lots from Scryfall cards and track the results."
       />
 
       <Stack gap="sm">
-        <Title order={3}>Novo lote</Title>
+        <Title order={3}>New lot</Title>
         {card ? (
           <NewLotForm
             card={card}
@@ -40,12 +40,12 @@ function AuctioneerPanel() {
       </Stack>
 
       <Stack gap="sm">
-        <Title order={3}>Meus lotes</Title>
+        <Title order={3}>My lots</Title>
         <MyLots />
       </Stack>
 
       <Stack gap="sm">
-        <Title order={3}>Extrato</Title>
+        <Title order={3}>Statement</Title>
         <Ledger />
       </Stack>
     </Stack>

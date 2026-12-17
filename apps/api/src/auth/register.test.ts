@@ -15,16 +15,16 @@ beforeEach(resetDb)
 const register = (payload: object) =>
   app.inject({ method: "POST", url: "/api/auth/register", payload })
 
-const base = { name: "Ana", email: "ana@teste.com", password: "senha12345" }
+const base = { name: "Ana", email: "ana@example.com", password: "demo12345" }
 
 describe("POST /api/auth/register", () => {
-  it("cria o usuário como licitante", async () => {
+  it("creates the user as a bidder", async () => {
     const response = await register(base)
     expect(response.statusCode).toBe(201)
     expect(response.json().role).toBe("bidder")
   })
 
-  it("ignora o papel enviado no corpo: leiloeiro nasce licitante", async () => {
+  it("ignores the role sent in the body: an auctioneer is created as a bidder", async () => {
     const response = await register({ ...base, role: "auctioneer" })
     expect(response.statusCode).toBe(201)
     expect(response.json().role).toBe("bidder")
@@ -36,7 +36,7 @@ describe("POST /api/auth/register", () => {
     expect(row.role).toBe("bidder")
   })
 
-  it("o usuário criado assim não acessa rotas de leiloeiro", async () => {
+  it("a user created this way cannot access auctioneer routes", async () => {
     const response = await register({ ...base, role: "auctioneer" })
     const token = response.cookies.find((c) => c.name === "token")?.value
     const lots = await app.inject({
@@ -49,40 +49,40 @@ describe("POST /api/auth/register", () => {
 })
 
 describe("createAccount (script user:create)", () => {
-  it("cria leiloeiro com a senha com hash", async () => {
+  it("creates an auctioneer with a hashed password", async () => {
     const user = await createAccount({
-      name: "Casa de Leilões",
-      email: "  Casa@Leiloes.com ",
-      password: "senha12345",
+      name: "Auction House",
+      email: "  House@Example.com ",
+      password: "demo12345",
       role: "auctioneer",
     })
     expect(user.role).toBe("auctioneer")
-    expect(user.email).toBe("casa@leiloes.com")
+    expect(user.email).toBe("house@example.com")
 
     const [row] = await db.select().from(users).where(eq(users.id, user.id))
-    expect(row.passwordHash).not.toContain("senha12345")
+    expect(row.passwordHash).not.toContain("demo12345")
 
     const login = await app.inject({
       method: "POST",
       url: "/api/auth/login",
-      payload: { email: "casa@leiloes.com", password: "senha12345" },
+      payload: { email: "house@example.com", password: "demo12345" },
     })
     expect(login.statusCode).toBe(200)
     expect(login.json().role).toBe("auctioneer")
   })
 
-  it("recusa senha curta e papel inválido", async () => {
+  it("rejects a short password and an invalid role", async () => {
     const input = {
       name: "X",
       email: "x@x.com",
-      password: "curta",
+      password: "short",
       role: "auctioneer" as const,
     }
     await expect(createAccount(input)).rejects.toThrow()
     await expect(
       createAccount({
         ...input,
-        password: "senha12345",
+        password: "demo12345",
         role: "admin" as never,
       }),
     ).rejects.toThrow()

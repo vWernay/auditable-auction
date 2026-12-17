@@ -21,8 +21,8 @@ import { useNow } from "../lib/useNow"
 
 const PAGE_SIZE = 12
 
-// Aba, busca e página ficam na URL. Assim dar para compartilhar e o voltar funciona.
-// Tudo sendo opcional. O padrão (ao vivo, página 1) deixa a URL limpa.
+// Tab, search and page live in the URL, so it can be shared and back works.
+// Everything is optional. The default (live, page 1) keeps the URL clean.
 const searchSchema = z.object({
   status: z.enum(["live", "scheduled", "ended"]).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/")({
 
 type Search = z.infer<typeof searchSchema>
 
-// Os padrões (ao vivo, página 1) saem da URL para ela ficar limpa
+// Defaults (live, page 1) are dropped from the URL to keep it clean
 const normalize = (s: Search): Search => ({
   status: s.status === "live" ? undefined : s.status,
   q: s.q || undefined,
@@ -44,15 +44,15 @@ const normalize = (s: Search): Search => ({
 })
 
 const tabs = {
-  live: "Ao vivo",
-  scheduled: "Agendados",
-  ended: "Encerrados",
+  live: "Live",
+  scheduled: "Scheduled",
+  ended: "Ended",
 } as const
 
 const emptyTitle = {
-  live: "Nenhum lote ao vivo agora",
-  scheduled: "Nenhum lote agendado",
-  ended: "Nenhum lote encerrado ainda",
+  live: "No live lots right now",
+  scheduled: "No scheduled lots",
+  ended: "No ended lots yet",
 } as const
 
 function Showcase() {
@@ -62,7 +62,7 @@ function Showcase() {
 
   const lots = useGetApiLots(
     { status, q, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
-    // Os lotes abertos mudam a cada lance; os encerrados não
+    // Open lots change with every bid; ended ones do not
     { query: { refetchInterval: status === "ended" ? false : 15_000 } },
   )
   const now = useNow(status === "ended" ? null : 1_000)
@@ -78,15 +78,15 @@ function Showcase() {
   const total = lots.data?.data.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  // Quando um lote ao vivo vence, recarrega na hora em vez de esperar o próximo ciclo
+  // When a live lot expires, reload right away instead of waiting for the next cycle
   const hasExpired =
     status === "live" && items.some((lot) => Date.parse(lot.endsAt) <= now)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando passa a existir um vencido
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when an expired lot appears
   useEffect(() => {
     if (hasExpired) lots.refetch()
   }, [hasExpired])
 
-  // Se a página pedida deixou de existir (lotes saíram da lista), volta à primeira
+  // If the requested page no longer exists (lots left the list), go back to the first
   useEffect(() => {
     if (lots.isSuccess && items.length === 0 && page > 1) {
       navigate({
@@ -104,8 +104,8 @@ function Showcase() {
   return (
     <>
       <PageHeader
-        title="Vitrine de lotes"
-        description="Cartas de Magic: The Gathering em leilão. Os valores são simulados."
+        title="Lot catalog"
+        description="Magic: The Gathering cards up for auction. All amounts are simulated."
       />
 
       <Group justify="space-between" align="flex-end" mb="lg" gap="md">
@@ -125,14 +125,14 @@ function Showcase() {
         </Tabs>
 
         <TextInput
-          aria-label="Buscar lotes"
-          placeholder="Buscar por nome ou coleção"
+          aria-label="Search lots"
+          placeholder="Search by name or set"
           leftSection={<IconSearch size={16} />}
           rightSection={
             text ? (
               <CloseButton
                 size="sm"
-                aria-label="Limpar busca"
+                aria-label="Clear search"
                 onClick={clearSearch}
               />
             ) : null
@@ -154,16 +154,16 @@ function Showcase() {
         <Paper>
           <EmptyState
             icon={q ? IconSearch : IconGavel}
-            title={q ? "Nenhum lote encontrado" : emptyTitle[status]}
+            title={q ? "No lots found" : emptyTitle[status]}
             description={
               q
-                ? `Nada para "${q}" em ${tabs[status].toLowerCase()}. Tente outra busca.`
-                : "Veja as outras abas ou volte mais tarde."
+                ? `Nothing matches "${q}" in the ${tabs[status].toLowerCase()} tab. Try another search.`
+                : "Check the other tabs or come back later."
             }
             action={
               q ? (
                 <Button variant="default" onClick={clearSearch}>
-                  Limpar busca
+                  Clear search
                 </Button>
               ) : undefined
             }

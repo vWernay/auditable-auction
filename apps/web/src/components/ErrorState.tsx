@@ -4,13 +4,13 @@ import { Link } from "@tanstack/react-router"
 import { ApiError } from "../api/fetcher"
 
 function messageOf(error: unknown) {
-  // UNKNOWN: a resposta não veio no formato da API (servidor fora do ar, proxy).
+  // UNKNOWN: the response was not in the API format (server down, proxy).
   if (error instanceof ApiError && error.code !== "UNKNOWN")
     return error.message
-  return "Não foi possível falar com o servidor. Tente novamente em instantes."
+  return "Could not reach the server. Try again in a moment."
 }
 
-// Para falhas de consulta dentro de uma tela
+// For query failures inside a screen
 export function ErrorState({
   error,
   onRetry,
@@ -22,13 +22,13 @@ export function ErrorState({
     <Alert
       color="red"
       icon={<IconAlertCircle size={18} />}
-      title="Não foi possível carregar"
+      title="Could not load"
     >
       <Stack gap="xs" align="flex-start">
         <Text size="sm">{messageOf(error)}</Text>
         {onRetry && (
           <Button size="xs" variant="default" onClick={onRetry}>
-            Tentar de novo
+            Try again
           </Button>
         )}
       </Stack>
@@ -36,7 +36,7 @@ export function ErrorState({
   )
 }
 
-// Página inteira. Rota que não existe
+// Full page. Route that does not exist
 export function NotFound() {
   return (
     <Container size="xs" py={80} ta="center">
@@ -44,19 +44,19 @@ export function NotFound() {
         404
       </Text>
       <Title order={2} mt="xs">
-        Página não encontrada
+        Page not found
       </Title>
       <Text c="dimmed" mt="sm">
-        O endereço não existe ou o lote foi removido.
+        This page does not exist or the lot was removed.
       </Text>
       <Button component={Link} to="/" variant="default" mt="lg">
-        Voltar para a vitrine
+        Back to the catalog
       </Button>
     </Container>
   )
 }
 
-// Página inteira. Erro inesperado numa rota.
+// Full page. Unexpected error in a route.
 export function RouteError({
   error,
   reset,

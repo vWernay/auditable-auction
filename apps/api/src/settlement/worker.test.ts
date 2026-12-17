@@ -33,7 +33,7 @@ async function waitFor(check: () => Promise<boolean>, ms = 3_000) {
 }
 
 describe("startSettlementWorker", () => {
-  it("liquida sozinho os lotes vencidos e para quando mandado", async () => {
+  it("settles due lots on its own and stops when told to", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({ balanceCents: 50_000 })
     const lot = await createLot(auctioneer.id)
@@ -57,7 +57,7 @@ describe("startSettlementWorker", () => {
     expect(await db.select().from(receipts)).toHaveLength(1)
   })
 
-  it("registra no log o lote adulterado e continua rodando", async () => {
+  it("logs the tampered lot and keeps running", async () => {
     const auctioneer = await createUser({ role: "auctioneer" })
     const ana = await createUser({ balanceCents: 50_000 })
     const lot = await createLot(auctioneer.id)
@@ -86,7 +86,7 @@ describe("startSettlementWorker", () => {
     expect(await db.select().from(receipts)).toHaveLength(0)
   })
 
-  it("não deixa nenhum ciclo rodando depois de parar", async () => {
+  it("leaves no cycle running after it stops", async () => {
     const onSettled = vi.fn()
     const worker = startSettlementWorker({
       logger: logger(),

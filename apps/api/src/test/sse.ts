@@ -1,6 +1,6 @@
 export type SseEvent = { event: string; data: unknown }
 
-// Abre um stream SSE e vai juntando eventos e comentários (": ping")
+// Opens an SSE stream and collects events and comments (": ping")
 export async function openStream(url: string) {
   const controller = new AbortController()
   const response = await fetch(url, { signal: controller.signal })
@@ -26,7 +26,7 @@ export async function openStream(url: string) {
         }
       }
     } catch {
-      // abortado pelo teste
+      // aborted by the test
     } finally {
       state.ended = true
     }

@@ -103,7 +103,7 @@ export const auctioneerRoutes: FastifyPluginAsyncZod = async (app) => {
           200: z.object({
             lots: z.array(auctioneerLotSchema),
             total: z.number(),
-            // contagens e total recebido valem para todos os lotes, não só para a página
+            // counts and total received cover all lots, not just the page
             counts: z.object({ open: z.number(), sold: z.number() }),
             totalReceivedCents: z.number(),
           }),

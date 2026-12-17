@@ -21,22 +21,20 @@ export async function getWallet(userId: string) {
     .select({ balanceCents: users.balanceCents })
     .from(users)
     .where(eq(users.id, userId))
-  if (!user)
-    throw new AppError(401, "UNAUTHENTICATED", "Faça login para continuar.")
+  if (!user) throw new AppError(401, "UNAUTHENTICATED", "Log in to continue.")
   return snapshot(userId, user.balanceCents)
 }
 
 export async function deposit(userId: string, amountCents: number) {
-  // A soma é feita no banco, então depósitos simultâneos não se perdem.
-  // O saldo e a linha do extrato saem juntos, na mesma transação
+  // The sum is done in the database, so simultaneous deposits are not lost.
+  // The balance and the ledger row are written together, in the same transaction
   const balanceCents = await db.transaction(async (tx) => {
     const [user] = await tx
       .update(users)
       .set({ balanceCents: sql`${users.balanceCents} + ${amountCents}` })
       .where(eq(users.id, userId))
       .returning({ balanceCents: users.balanceCents })
-    if (!user)
-      throw new AppError(401, "UNAUTHENTICATED", "Faça login para continuar.")
+    if (!user) throw new AppError(401, "UNAUTHENTICATED", "Log in to continue.")
     await recordEntry(tx, {
       userId,
       kind: "deposit",

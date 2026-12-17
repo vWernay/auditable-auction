@@ -10,7 +10,7 @@ const MantineButton = forwardRef<HTMLAnchorElement, Props>((props, ref) => (
 
 const Created = createLink(MantineButton)
 
-// Button do Mantine com as rotas tipadas (to, search, params)
+// Mantine Button with typed routes (to, search, params)
 export const RouterButton: LinkComponent<typeof MantineButton> = (props) => (
   <Created {...props} />
 )

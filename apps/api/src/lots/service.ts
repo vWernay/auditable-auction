@@ -25,7 +25,7 @@ import { type LotStatus, lotStatus } from "./status.js"
 
 type Lot = typeof lots.$inferSelect
 
-// Deixa o leiloeiro escolher "começar agora" sem esbarrar no relógio
+// Lets the auctioneer pick "start now" without running into the clock
 const START_TOLERANCE_MS = 60_000
 
 export function toSummary(lot: Lot, now: Date): LotSummary {
@@ -61,18 +61,18 @@ export async function createLot(input: CreateLotInput, now = new Date()) {
     throw new AppError(
       422,
       "INVALID_SCHEDULE",
-      "O fim do leilão deve ser depois do início.",
+      "The auction end must be after its start.",
     )
   }
   if (startsAt.getTime() < now.getTime() - START_TOLERANCE_MS) {
     throw new AppError(
       422,
       "INVALID_SCHEDULE",
-      "O início do leilão não pode estar no passado.",
+      "The auction start cannot be in the past.",
     )
   }
 
-  // A carta é copiada para o banco, então o lote não depende mais do Scryfall
+  // The card is copied into the database, so the lot no longer depends on Scryfall
   const card = await scryfall.getCard(input.scryfallId)
 
   const id = randomUUID()
@@ -136,7 +136,7 @@ function searchCondition(q: string | undefined) {
   )
 }
 
-// A vitrine nunca mostra lotes cancelados
+// The catalog never shows cancelled lots
 export async function listLots(filter: ListFilter, now = new Date()) {
   const where = and(
     isNull(lots.cancelledAt),
@@ -169,7 +169,7 @@ export async function getLotDetail(
   now = new Date(),
 ) {
   const [lot] = await db.select().from(lots).where(eq(lots.id, lotId))
-  if (!lot) throw new AppError(404, "NOT_FOUND", "Lote não encontrado.")
+  if (!lot) throw new AppError(404, "NOT_FOUND", "Lot not found.")
 
   const rows = await db
     .select()
@@ -212,8 +212,8 @@ export async function getLotDetail(
   } as const
 }
 
-// Com lances, só cancela se o leiloeiro confirmar.
-// O estorno é automático. O saldo só é debitado na liquidação, então o valor comprometido some junto.
+// With bids, it only cancels if the auctioneer confirms.
+// The refund is automatic. The balance is only debited at settlement, so the committed amount disappears with it.
 export async function cancelLot(
   lotId: string,
   auctioneerId: string,
@@ -222,18 +222,18 @@ export async function cancelLot(
 ) {
   let cancelledNow = false
   const summary = await db.transaction(async (tx) => {
-    // Mesmo lock do lance: cancelamento e lance nunca se cruzam
+    // Same lock as a bid: cancellation and bids never interleave
     const [lot] = await tx
       .select()
       .from(lots)
       .where(eq(lots.id, lotId))
       .for("update")
-    if (!lot) throw new AppError(404, "NOT_FOUND", "Lote não encontrado.")
+    if (!lot) throw new AppError(404, "NOT_FOUND", "Lot not found.")
     if (lot.auctioneerId !== auctioneerId) {
       throw new AppError(
         403,
         "FORBIDDEN",
-        "Este lote pertence a outro leiloeiro.",
+        "This lot belongs to another auctioneer.",
       )
     }
     if (lot.cancelledAt) return toSummary(lot, now)
@@ -241,18 +241,18 @@ export async function cancelLot(
       throw new AppError(
         409,
         "LOT_ALREADY_SETTLED",
-        "Este lote já foi liquidado.",
+        "This lot has already been settled.",
       )
     }
     if (lot.bidCount > 0 && !confirmBids) {
       throw new AppError(
         409,
         "LOT_HAS_BIDS",
-        `Este lote já recebeu ${lot.bidCount} ${lot.bidCount === 1 ? "lance" : "lances"}. Confirme o cancelamento para estornar o valor reservado.`,
+        `This lot already has ${lot.bidCount} ${lot.bidCount === 1 ? "bid" : "bids"}. Confirm the cancellation to refund the committed amount.`,
       )
     }
 
-    // O cancelamento entra na cadeia: apagar cancelled_at depois seria detectado
+    // The cancellation goes into the chain: clearing cancelled_at later would be detected
     const headMac = chain.headMac(
       { ...lot, cancelledAt: now },
       lot.bidCount,
@@ -285,7 +285,7 @@ export async function listAuctioneerLots(
     .limit(limit)
     .offset(offset)
 
-  // Os totais valem para todos os lotes do leiloeiro, não só para a página
+  // Totals cover all of the auctioneer's lots, not just the page
   const [totals] = await db
     .select({
       total: sql<string>`count(*)`,

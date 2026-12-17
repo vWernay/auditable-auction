@@ -1,6 +1,6 @@
 # Mesa de Lances
 
-[![CI](https://github.com/vWernay/elite-dev-2026-2/actions/workflows/ci.yml/badge.svg)](https://github.com/vWernay/elite-dev-2026-2/actions/workflows/ci.yml)
+[![CI](https://github.com/vWernay/auditable-auction/actions/workflows/ci.yml/badge.svg)](https://github.com/vWernay/auditable-auction/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A live auction house for Magic: The Gathering cards, where **anyone can check whether a lot's bid history was tampered with**.
